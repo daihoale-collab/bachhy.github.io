@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cứu hộ PS5</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#efeae0;--fg:#1d1d1d;--btn:#fff;--bd:#1d1d1d}
+:root:not([data-theme="light"]){}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#24262b;--fg:#f2efe8;--btn:#33363d;--bd:#f2efe8}}
+:root[data-theme="dark"]{--bg:#24262b;--fg:#f2efe8;--btn:#33363d;--bd:#f2efe8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Comic Sans MS","Segoe Print","Marker Felt",cursive,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100%}
+h1{font-size:1.3rem;margin:10px 8px 6px;text-align:center}
+#wrap{position:relative;width:min(100%,960px);aspect-ratio:960/600;touch-action:none}
+canvas{width:100%;height:100%;display:block;background:#fff;border:3px solid var(--bd);border-radius:10px}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.93);color:#1d1d1d;border-radius:10px;text-align:center;padding:14px;overflow:auto}
+#ov div{max-width:560px;font-size:clamp(.8rem,2.4vw,1.05rem);line-height:1.5}
+#ov b{color:#e8630a}
+button{font:inherit;background:var(--btn);color:var(--fg);border:3px solid var(--bd);border-radius:12px;padding:8px 18px;cursor:pointer}
+#go{background:#e8630a;color:#fff;font-size:1.1rem;margin-top:10px}
+#pad{display:flex;gap:10px;justify-content:space-between;width:min(100%,960px);padding:10px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+#pad button{font-size:1.4rem;padding:12px 0;width:19%;touch-action:none}
+p.h{max-width:900px;margin:4px 12px 14px;font-size:.85rem;text-align:center}
+</style>
+</head>
+<body>
+<h1>Cứu hộ PS5: Khoai Tây Chiên thu nhỏ</h1>
+<div id="wrap"><canvas id="c" width="960" height="600"></canvas>
+<div id="ov"><div id="ovt"></div></div></div>
+<div id="pad"><button data-k="l">◀</button><button data-k="r">▶</button><button data-k="j">⬆</button><button data-k="a">⚔</button></div>
+<p class="h">Phím: A/D hoặc ←/→ để đi, W/↑/Space để nhảy, J để đánh. Chạm vào món đồ để sửa.</p>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=960,H=600;
+const ov=document.getElementById('ov'),ovt=document.getElementById('ovt');
+const K={},T={};
+addEventListener('keydown',e=>{K[e.code]=1;if(/^(Space|Arrow)/.test(e.code))e.preventDefault()});
+addEventListener('keyup',e=>K[e.code]=0);
+document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();T[k]=1});
+ ['pointerup','pointerleave','pointercancel'].forEach(n=>b.addEventListener(n,()=>T[k]=0));});
+const inp=()=>({l:K.ArrowLeft||K.KeyA||T.l,r:K.ArrowRight||K.KeyD||T.r,j:K.Space||K.ArrowUp||K.KeyW||T.j,a:K.KeyJ||K.KeyK||T.a,e:K.KeyE||T.e});
+
+const PL0=[
+{x:30,y:520,w:130},{x:215,y:470,w:100},{x:350,y:410,w:110},{x:190,y:340,w:100},{x:330,y:270,w:170},
+{x:535,y:285,w:90,k:'ice'},{x:665,y:325,w:90,k:'ice'},{x:790,y:385,w:140},{x:650,y:215,w:80},{x:790,y:190,w:120},
+{x:640,y:450,w:110,k:'lava'},{x:455,y:490,w:130},{x:610,y:530,w:80,k:'hot'},{x:720,y:540,w:220}];
+const NAMES=['ổ cứng SSD','bộ nhớ Memory','quạt tản nhiệt Cooling','card đồ họa GPU'];
+let P,S,pl,mons,boss,shots,st,last=0;
+
+function reset(){
+ pl=PL0.map(p=>({...p,t:0,gone:0}));
+ S=[{x:395,y:270,n:0},{x:850,y:385,n:1},{x:500,y:490,n:2},{x:0,y:540,n:3}];
+ const mk=(i,hp,sp)=>({i,x:pl[i].x+20,w:26,h:24,hp,max:hp,dir:1,sp,dead:0,hit:0});
+ mons=[mk(2,1,45),mk(6,1,40),mk(9,1,50),mk(11,2,55),mk(7,1,45)];
+ boss={x:870,y:484,w:56,h:56,hp:10,dead:0,cd:2,jt:3,vy:0,inv:0,on:0};
+ shots=[];
+ st={stage:0,tool:0,hp:5,msg:'Nhặt cây kìm rồi đi sửa ổ cứng SSD!',mt:4,over:0,win:0,cx:70,cy:480,rep:0,time:0};
+ P={x:70,y:480,vx:0,vy:0,w:18,h:34,f:1,gr:0,inv:0,at:0,ac:0};
+}
+function say(m,t=3){st.msg=m;st.mt=t}
+function hurt(n=1,respawn){
+ if(P.inv>0&&!respawn)return;
+ P.inv=1.3;
+ if(respawn){P.x=st.cx;P.y=st.cy;P.vx=P.vy=0}
+ 
+}
+function show(h){ovt.innerHTML=h;ov.style.display='flex';document.getElementById('go').onclick=()=>{reset();ov.style.display='none'}}
+const left=()=>mons.filter(m=>!m.dead).length;
+
+function step(dt){
+ if(st.over||st.win)return;
+ st.time+=dt;const I=inp();
+ // trap flags
+ const iceOn=st.stage>=1&&st.stage<4,lavaOn=st.stage>=2&&st.stage<4;
+ // move
+ const sp=210;P.vx=(I.r?sp:0)-(I.l?sp:0);if(P.vx)P.f=P.vx>0?1:-1;
+ if(I.j&&P.gr){P.vy=-640;P.gr=0}
+ P.vy+=1800*dt;if(P.vy>900)P.vy=900;
+ const ob=P.y+P.h;
+ P.x=Math.max(10,Math.min(W-10-P.w,P.x+P.vx*dt));P.y+=P.vy*dt;
+ P.gr=0;P.inv-=dt;
+ let stand=null;
+ pl.forEach(p=>{
+  if(p.gone>0){p.gone-=dt;if(p.gone<=0){p.t=0}return}
+  if(P.vy>=0&&P.x+P.w>p.x&&P.x<p.x+p.w&&ob<=p.y+8&&P.y+P.h>=p.y){P.y=p.y-P.h;P.vy=0;P.gr=1;stand=p}
+ });
+ pl.forEach(p=>{
+  if(p.gone>0)return;
+  if(p===stand&&((p.k==='ice'&&iceOn)||(p.k==='lava'&&lavaOn))){
+   p.t+=dt;
+   if(p.t>(p.k==='ice'?1.4:1.6)){p.gone=3;if(p.k==='lava'){say('Băng vỡ, dung nham làm cháy bạn!');hurt(1,1)}}
+  }else if(p.t>0)p.t=Math.max(0,p.t-dt*.5);
+ });
+ if(stand&&stand.k==='hot'&&st.stage<4&&(st.time%2.4)<1.2)hurt(1);
+ if(P.y>H+40){say('Bạn rơi xuống rồi!');hurt(1,1)}
+ // spikes
+ if(st.stage<4&&P.x+P.w>745&&P.x<785&&P.y+P.h>524&&P.y<546)hurt(1);
+ // steam
+ if(st.stage<4&&(st.time%2.4)<1.2&&P.x+P.w>pl[12].x&&P.x<pl[12].x+80&&P.y+P.h>pl[12].y-40&&P.y<pl[12].y)hurt(1);
+ // tool
+ if(!st.tool&&Math.abs(P.x-250)<40&&Math.abs(P.y+P.h-470)<20){st.tool=1;say('Đã nhặt cây kìm! Chạm vào ổ cứng để sửa.',4)}
+ // attack
+ P.ac-=dt;P.at-=dt;
+ if(I.a&&P.ac<=0){P.at=.22;P.ac=.4}
+ const ah=P.at>0?{x:P.f>0?P.x+P.w:P.x-34,y:P.y,w:34,h:P.h}:null;
+ const ov2=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ // monsters
+ mons.forEach(m=>{
+  if(m.dead)return;const p=pl[m.i];
+  if(p.gone>0)return;
+  m.x+=m.dir*m.sp*dt;
+  if(m.x<p.x){m.x=p.x;m.dir=1}if(m.x+m.w>p.x+p.w){m.x=p.x+p.w-m.w;m.dir=-1}
+  m.y=p.y-m.h;m.hit-=dt;
+  if(ah&&m.hit<=0&&ov2(ah,m)){m.hp--;m.hit=.3;m.dir=P.f}
+  else if(P.vy>0&&ov2(P,m)&&ob<=m.y+10&&m.hit<=0){m.hp--;m.hit=.3;P.vy=-430}
+  else if(ov2(P,m)&&P.inv<=0)hurt(1);
+  if(m.hp<=0){m.dead=1;if(st.stage>=4)winCheck()}
+ });
+ // boss
+ const b=boss;
+ if(!b.dead){
+  if(P.x>690)b.on=1;
+  if(b.on){
+   const dx=(P.x+9)-(b.x+28);b.x+=Math.sign(dx)*(Math.abs(dx)>10?75:0)*dt;
+   b.x=Math.max(790,Math.min(W-10-b.w,b.x));
+   b.vy+=1800*dt;b.y+=b.vy*dt;if(b.y>484){b.y=484;b.vy=0}
+   b.jt-=dt;if(b.jt<=0&&b.y>=484){b.vy=-520;b.jt=3.5}
+   b.cd-=dt;
+   if(b.cd<=0){b.cd=2.2;const ax=P.x-b.x,ay=P.y-b.y,d=Math.hypot(ax,ay)||1;shots.push({x:b.x+28,y:b.y+10,vx:ax/d*210,vy:ay/d*210,l:3.5})}
+   b.inv-=dt;
+   if(ah&&b.inv<=0&&ov2(ah,b)){b.hp--;b.inv=.4;if(b.hp<=0){b.dead=1;say('GPU đã hư! Giờ chạm vào nó để sửa.',5)}}
+   else if(P.vy>0&&b.inv<=0&&ov2(P,b)&&ob<=b.y+14){b.hp--;b.inv=.4;P.vy=-450;if(b.hp<=0){b.dead=1;say('GPU đã hư! Giờ chạm vào nó để sửa.',5)}}
+   else if(ov2(P,b)&&P.inv<=0)hurt(1);
+  }
+ }
+ shots=shots.filter(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt;s.l-=dt;
+  if(Math.abs(s.x-P.x-9)<14&&Math.abs(s.y-P.y-17)<20&&P.inv<=0){hurt(1);return 0}return s.l>0});
+ // repair
+ let fixing=0;
+ const cur=S[st.stage];
+ if(cur){
+  const near=Math.abs(P.x+9-(st.stage===3?boss.x+28:cur.x+25))<50&&Math.abs(P.y+P.h-(st.stage===3?540:cur.y))<30;
+  if(near){
+   if(!st.tool)say('Bạn cần nhặt cây kìm trước!',1);
+   else if(st.stage===3&&!boss.dead)say('GPU còn chạy tốt. Hãy đánh cho nó hư!',1);
+   else{fixing=1;st.rep=1;
+    if(st.rep>=1){st.rep=0;st.stage++;
+     if(cur.n<3){st.cx=cur.x+20;st.cy=cur.y-40;say('Đã sửa '+NAMES[cur.n]+'! '+['Cẩn thận băng trơn, đừng đứng lâu!','Băng giữa có dung nham bên dưới, đừng đứng lâu!','Đi tiếp đến GPU, boss đang đợi!'][cur.n],5)}
+     else{say('PS5 hoạt động lại! Diệt nốt đám quái còn sót.',6);winCheck()}
+    }}
+  }
+ }
+ if(!fixing)st.rep=0;
+ if(!fixing&&st.mt<=0){const o=S.find(s=>s.n>st.stage&&Math.abs(P.x-s.x)<70&&Math.abs(P.y+P.h-s.y)<40);if(o)say('Hãy sửa '+NAMES[st.stage]+' trước!',2)}
+ st.mt-=dt;
+}
+function winCheck(){if(st.stage>=4&&left()===0){st.win=1;show('<b>Bạn thắng!</b><br>PS5 chạy lại và hết quái.<br><button id="go">Chơi lại</button>')}}
+
+// ---------- vẽ kiểu bút lông ----------
+const BK='#222',BL='#2a8fd0',RD='#d6202a',OR='#ee6a12',GR='#2e9c34';
+function box(x,y,w,h,fill,line){g.lineWidth=4;g.fillStyle=fill;g.strokeStyle=line||BK;g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h)}
+function squig(x,y,h,c){g.strokeStyle=c;g.lineWidth=4;g.beginPath();g.moveTo(x,y);for(let i=1;i<=4;i++)g.lineTo(x+(i%2?6:-6),y-h*i/4);g.stroke()}
+function steam(x,y,w,c,ph){const n=Math.floor(w/22);for(let i=0;i<n;i++)squig(x+12+i*22,y-4,30+Math.sin(ph+i)*6,c)}
+function mon(x,y,w,h,c,big){g.fillStyle=c;g.strokeStyle=c;g.lineWidth=3;g.beginPath();g.ellipse(x+w/2,y+h/2+2,w/2,h/2,0,0,7);g.fill();
+ g.beginPath();g.moveTo(x+2,y+6);g.lineTo(x-4,y-3);g.lineTo(x+8,y+2);g.moveTo(x+w-2,y+6);g.lineTo(x+w+4,y-3);g.lineTo(x+w-8,y+2);g.stroke();
+ g.fillStyle='#fff';g.fillRect(x+w*.28,y+h*.3,4,5);g.fillRect(x+w*.62,y+h*.3,4,5)}
+function draw(){
+ g.clearRect(0,0,W,H);g.lineCap='round';g.lineJoin='round';
+ // khung PS5
+ g.strokeStyle='#777';g.lineWidth=5;g.beginPath();g.moveTo(14,H);g.lineTo(14,100);g.quadraticCurveTo(14,62,56,62);g.lineTo(900,62);g.quadraticCurveTo(946,62,946,104);g.lineTo(946,H);g.stroke();
+ g.lineWidth=3;g.beginPath();g.moveTo(34,H);g.lineTo(34,120);g.stroke();
+ // mạng nhện
+ g.strokeStyle=RD;g.lineWidth=4;g.beginPath();for(let i=0;i<5;i++){g.moveTo(60,75);g.lineTo(60+i*28,75+(4-i)*22+10)}
+ for(let r=1;r<4;r++){g.moveTo(60+r*22,75);g.quadraticCurveTo(60+r*28,75+r*28,60,75+r*26)}g.stroke();
+ const sh=st.stage<4&&st.stage>=1&&0;
+ // nền
+ pl.forEach((p,i)=>{
+  if(p.gone>0)return;
+  const sx=p.t>.5?Math.sin(st.time*60)*2:0,x=p.x+sx;
+  if(p.k==='ice'){box(x,p.y,p.w,12,'#bfe6fb',BL);g.fillStyle=BL;for(let k=8;k<p.w-4;k+=18){g.beginPath();g.moveTo(x+k,p.y+12);g.lineTo(x+k+6,p.y+12);g.lineTo(x+k+3,p.y+28);g.fill()}}
+  else if(p.k==='lava'){box(x,p.y,p.w,12,st.stage>=2&&st.stage<4?'#ff9a3c':'#fff');g.strokeStyle=BL;g.lineWidth=4;g.beginPath();for(let k=0;k<=p.w-8;k+=10)g.lineTo(x+4+k,p.y-5+(k/10%2?6:0));g.stroke()}
+  else if(p.k==='hot'){box(x,p.y,p.w,12,BK);if(st.stage<4&&(st.time%2.4)<1.2)steam(x,p.y,p.w,BK,st.time*4)}
+  else box(x,p.y,p.w,12,'#fff');
+ });
+ // gai
+ g.strokeStyle=BK;g.lineWidth=3;g.fillStyle='#fff';g.beginPath();g.moveTo(745,540);for(let k=0;k<4;k++){g.lineTo(745+k*10+5,524);g.lineTo(745+k*10+10,540)}g.stroke();
+ // đồ cần sửa
+ S.forEach(s=>{
+  if(s.n===3)return;const d=st.stage>s.n;
+  if(s.n===0){box(s.x,s.y-44,50,44,d?'#7bd88f':RD,d?'#2a7a3a':RD)}
+  if(s.n===1){box(s.x,s.y-44,50,44,BL,BL);g.fillStyle=d?'#7bd88f':'#e0509a';g.fillRect(s.x+7,s.y-37,36,30)}
+  if(s.n===2){box(s.x,s.y-44,50,44,d?'#7bd88f':BL,BL);if(!d){squig(s.x+10,s.y-48,24,RD);squig(s.x+30,s.y-48,24,RD)}}
+  g.fillStyle=BK;g.font='13px sans-serif';g.fillText(['SSD','RAM','Quạt'][s.n],s.x+10,s.y-50-(s.n===2&&!d?26:0));
+ });
+ if(!st.tool){g.strokeStyle=BK;g.lineWidth=4;g.beginPath();g.moveTo(252,444);g.lineTo(252,462);g.moveTo(244,444);g.lineTo(244,452);g.moveTo(260,444);g.lineTo(260,452);g.stroke();g.fillStyle=BK;g.font='13px sans-serif';g.fillText('kìm',237,436)}
+ // quái
+ mons.forEach(m=>{if(m.dead||pl[m.i].gone>0)return;if(m.hit>0&&Math.floor(st.time*30)%2)return;mon(m.x,m.y,m.w,m.h,RD,m.max>1)});
+ // boss
+ const b=boss;
+ if(!b.dead||st.stage<4){
+  const by=b.y;g.fillStyle=b.dead?'#999':GR;g.fillRect(b.x,by+10,b.w,b.h-10);g.strokeStyle=b.dead?'#555':RD;g.lineWidth=5;
+  g.beginPath();g.moveTo(b.x+4,by+12);g.quadraticCurveTo(b.x-4,by-8,b.x+8,by-8);g.moveTo(b.x+b.w-4,by+12);g.quadraticCurveTo(b.x+b.w+4,by-8,b.x+b.w-8,by-8);g.stroke();
+  g.fillStyle='#fff';g.font='12px sans-serif';g.fillText('GPU',b.x+16,by+38);
+  if(b.dead&&st.stage===3){g.fillStyle=BK;g.fillText('đã hư! chạm vào',b.x-6,by-14)}
+  if(!b.dead){g.fillStyle='#ddd';g.fillRect(b.x,by-20,b.w,7);g.fillStyle=RD;g.fillRect(b.x,by-20,b.w*b.hp/10,7)}
+ }
+ shots.forEach(s=>{g.fillStyle=RD;g.beginPath();g.arc(s.x,s.y,8,0,7);g.fill()});
+ // người cam
+ if(!(P.inv>0&&Math.floor(st.time*20)%2)){
+  const x=P.x+9,y=P.y,w=Math.sin(st.time*14)*(P.vx?5:0);
+  g.strokeStyle=OR;g.lineWidth=4;g.beginPath();g.arc(x,y+8,7,0,7);g.stroke();
+  g.beginPath();g.moveTo(x,y+15);g.lineTo(x,y+25);g.moveTo(x-8,y+19);g.lineTo(x+8,y+19);
+  g.moveTo(x,y+25);g.lineTo(x-6+w,y+34);g.moveTo(x,y+25);g.lineTo(x+6-w,y+34);g.stroke();
+  if(P.at>0){g.beginPath();g.arc(x+P.f*20,y+19,16,P.f>0?-1.2:Math.PI-1.2,P.f>0?1.2:Math.PI+1.2);g.stroke()}
+  if(st.tool){g.strokeStyle=BK;g.lineWidth=3;g.beginPath();g.moveTo(x+P.f*8,y+19);g.lineTo(x+P.f*14,y+12);g.stroke()}
+ }
+ const nm='Khoai Tây Chiên';g.font='bold 12px "Comic Sans MS",cursive';g.fillStyle=OR;g.fillText(nm,P.x+9-g.measureText(nm).width/2,P.y-6);
+ // thanh sửa
+ if(st.rep>0){g.fillStyle='#ddd';g.fillRect(P.x-12,P.y-16,42,8);g.fillStyle=GR;g.fillRect(P.x-12,P.y-16,42*st.rep,8)}
+ // HUD
+ g.fillStyle=BK;g.font='bold 17px "Comic Sans MS",cursive';
+ g.fillStyle=RD;g.fillText('♥ ∞',24,34)
+ g.fillStyle=BK;
+ const goal=st.stage<4?'Việc cần làm: sửa '+NAMES[st.stage]:'Quái còn lại: '+left();
+ g.fillText(goal,150,34);
+ if(st.mt>0){g.font='bold 18px "Comic Sans MS",cursive';const tw=g.measureText(st.msg).width;g.fillStyle='rgba(255,247,200,.95)';g.fillRect(W/2-tw/2-12,48,tw+24,30);g.strokeStyle=BK;g.lineWidth=2;g.strokeRect(W/2-tw/2-12,48,tw+24,30);g.fillStyle=BK;g.fillText(st.msg,W/2-tw/2,70)}
+}
+function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(ov.style.display==='none')step(dt);draw();requestAnimationFrame(loop)}
+reset();
+ovt.innerHTML='Máy PS5 bị hỏng! <b>Khoai Tây Chiên</b> thu nhỏ rồi chui vào bên trong để sửa.<br><br>Nhặt <b>cây kìm</b>, sửa lần lượt <b>SSD</b>, <b>Memory</b>, <b>Cooling</b>, rồi đánh hỏng boss <b>GPU</b> để sửa nó. Đứng lâu trên băng là rơi, băng giữa vỡ thì dung nham cháy bạn. Khi PS5 chạy lại, diệt hết <b>quái đỏ</b> còn sót để thắng.<br><button id="go">Bắt đầu</button>';
+document.getElementById('go').onclick=()=>{ov.style.display='none'};
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

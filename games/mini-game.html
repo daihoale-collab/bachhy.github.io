@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Game Vui</title>
+<meta name="claude:search" content="Một trang có 7 mini game vui chơi ngay trên trình duyệt: hứng trái cây né bom, robot nhảy né gai, nhớ dãy màu giống Simon, đập chuột chũi, rắn săn mồi, ghép thẻ giống nhau và đoán số. Chơi bằng cảm ứng hoặc bàn phím, có tính điểm cao nhất. Giao diện tối, màu sắc tươi, tiếng Việt.">
+<style>
+:root{--bg:#141a2e;--card:#1e2745;--ink:#f2f5ff;--mut:#9aa6cf;--acc:#ffb703;--g:#3ecf5a;--r:#ef4b4b;--b:#3b82f6;--y:#facc15}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{margin:4px 0 12px;font-size:1.5rem;letter-spacing:.5px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:12px}
+.tabs button{background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:999px;padding:10px 16px;font-size:.95rem;cursor:pointer}
+.tabs button.sel{border-color:var(--acc);color:var(--acc);font-weight:700}
+.game{display:none;width:100%;max-width:480px}
+.game.show{display:block}
+.hud{display:flex;justify-content:space-between;align-items:center;font-weight:700;padding:6px 4px}
+.hud span{color:var(--mut);font-weight:400;font-size:.85rem}
+.wrap{position:relative;border-radius:16px;overflow:hidden;background:var(--card)}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.ov{position:absolute;inset:0;background:rgba(10,14,30,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px}
+.ov h2{margin:0;font-size:1.5rem}
+.ov p{margin:0;color:var(--mut);max-width:300px;line-height:1.45}
+.ov button,.btn{background:var(--acc);color:#241a00;border:0;border-radius:12px;padding:12px 28px;font-size:1.05rem;font-weight:700;cursor:pointer}
+.hint{color:var(--mut);font-size:.85rem;text-align:center;margin-top:8px}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px}
+.pad{aspect-ratio:1.4;border-radius:18px;border:0;cursor:pointer;opacity:.55;transition:opacity .08s,transform .08s;color:#0006;font-size:1.1rem;font-weight:700}
+.pad.on{opacity:1;transform:scale(.97);box-shadow:0 0 28px #fff8}
+.pad:nth-child(1){background:var(--g)}.pad:nth-child(2){background:var(--r)}.pad:nth-child(3){background:var(--b)}.pad:nth-child(4){background:var(--y)}
+.msg{text-align:center;padding:4px 0 12px;font-weight:700;min-height:1.6em}
+.holes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px}
+.hole{aspect-ratio:1;border-radius:50%;border:0;background:#2a2118;font-size:2.6rem;cursor:pointer;box-shadow:inset 0 8px 14px #0008;color:inherit}
+.hole.up{background:#6b4a2b}
+.dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,52px);gap:6px;justify-content:center;margin-top:10px}
+.dpad button{background:var(--card);color:var(--ink);border:0;border-radius:12px;font-size:1.3rem;cursor:pointer}
+.dpad .u{grid-column:2}.dpad .l{grid-row:2;grid-column:1}.dpad .d{grid-row:2;grid-column:2}.dpad .r{grid-row:2;grid-column:3}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px;min-height:300px}
+.card{aspect-ratio:1;border-radius:14px;border:0;background:#2f3b6a;font-size:2.2rem;cursor:pointer;color:inherit}
+.card.open{background:#fff3}
+.card.done{background:#2c7a4b}
+.guess{padding:24px 16px;min-height:240px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center}
+.guess input{width:160px;font-size:1.6rem;text-align:center;border-radius:12px;border:2px solid var(--mut);background:var(--bg);color:var(--ink);padding:8px}
+.guess .txt{min-height:3em;color:var(--mut);line-height:1.4}
+.tabs button b{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--acc);color:#241a00;margin-right:6px;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>🎮 Mini Game Vui</h1>
+<div class="tabs" id="tabs">
+  <button data-g="1" class="sel"><b>1</b>🍎 Hứng trái cây</button>
+  <button data-g="2"><b>2</b>🤖 Nhảy né gai</button>
+  <button data-g="3"><b>3</b>🎨 Nhớ màu</button>
+  <button data-g="4"><b>4</b>🐹 Đập chuột</button>
+  <button data-g="5"><b>5</b>🐍 Rắn săn mồi</button>
+  <button data-g="6"><b>6</b>🃏 Ghép thẻ</button>
+  <button data-g="7"><b>7</b>🔢 Đoán số</button>
+</div>
+
+<section class="game show" id="g1">
+  <div class="hud"><div>Điểm: <b id="s1">0</b></div><div id="l1">❤️❤️❤️</div><div><span>Cao nhất:</span> <b id="b1">0</b></div></div>
+  <div class="wrap">
+    <canvas id="c1" width="360" height="480"></canvas>
+    <div class="ov" id="o1"><h2>Hứng trái cây</h2><p>Hứng trái cây và ⭐ để lấy điểm. Né bom 💣, trúng 3 lần là thua.</p><button data-start="1">Bắt đầu</button></div>
+  </div>
+  <div class="hint">Bấm số 1–7 trên bàn phím để đổi game. Kéo ngón tay hoặc chuột để di chuyển giỏ. Máy tính: phím ← →</div>
+</section>
+
+<section class="game" id="g2">
+  <div class="hud"><div>Điểm: <b id="s2">0</b></div><div></div><div><span>Cao nhất:</span> <b id="b2">0</b></div></div>
+  <div class="wrap">
+    <canvas id="c2" width="480" height="270"></canvas>
+    <div class="ov" id="o2"><h2>Nhảy né gai</h2><p>Robot tự chạy, bạn nhảy qua các cây gai. Càng chạy càng nhanh!</p><button data-start="2">Bắt đầu</button></div>
+  </div>
+  <div class="hint">Chạm vào màn hình hoặc nhấn phím cách / ↑ để nhảy</div>
+</section>
+
+<section class="game" id="g3">
+  <div class="hud"><div>Vòng: <b id="s3">0</b></div><div></div><div><span>Cao nhất:</span> <b id="b3">0</b></div></div>
+  <div class="wrap">
+    <div class="pads" id="pads">
+      <button class="pad" aria-label="Xanh lá"></button>
+      <button class="pad" aria-label="Đỏ"></button>
+      <button class="pad" aria-label="Xanh dương"></button>
+      <button class="pad" aria-label="Vàng"></button>
+    </div>
+    <div class="msg" id="m3">Nhấn bắt đầu để chơi</div>
+    <div class="ov" id="o3"><h2>Nhớ màu</h2><p>Xem các ô sáng lên theo thứ tự rồi bấm lại đúng thứ tự đó. Mỗi vòng thêm một ô.</p><button data-start="3">Bắt đầu</button></div>
+  </div>
+  <div class="hint">Bật âm thanh để nghe tiếng từng màu</div>
+</section>
+
+<section class="game" id="g4">
+  <div class="hud"><div>Điểm: <b id="s4">0</b></div><div>⏱ <b id="t4">30</b>s</div><div><span>Cao nhất:</span> <b id="b4">0</b></div></div>
+  <div class="wrap">
+    <div class="holes" id="holes"></div>
+    <div class="ov" id="o4"><h2>Đập chuột</h2><p>Chuột 🐹 chui lên thì chạm vào để được 1 điểm. Đừng chạm bom 💣, bị trừ 2 điểm. Có 30 giây!</p><button data-start="4">Bắt đầu</button></div>
+  </div>
+  <div class="hint">Chạm hoặc bấm chuột vào ô có chuột</div>
+</section>
+
+<section class="game" id="g5">
+  <div class="hud"><div>Điểm: <b id="s5">0</b></div><div></div><div><span>Cao nhất:</span> <b id="b5">0</b></div></div>
+  <div class="wrap">
+    <canvas id="c5" width="300" height="300"></canvas>
+    <div class="ov" id="o5"><h2>Rắn săn mồi</h2><p>Điều khiển rắn ăn táo 🍎. Rắn dài ra mỗi lần ăn. Đụng tường hoặc đụng thân mình là thua.</p><button data-start="5">Bắt đầu</button></div>
+  </div>
+  <div class="dpad"><button class="u" data-dir="0,-1">⬆️</button><button class="l" data-dir="-1,0">⬅️</button><button class="d" data-dir="0,1">⬇️</button><button class="r" data-dir="1,0">➡️</button></div>
+  <div class="hint">Vuốt trên màn hình, bấm nút mũi tên hoặc dùng phím ← ↑ ↓ →</div>
+</section>
+
+<section class="game" id="g6">
+  <div class="hud"><div>Lượt: <b id="s6">0</b></div><div></div><div><span>Ít nhất:</span> <b id="b6">-</b></div></div>
+  <div class="wrap">
+    <div class="cards" id="cards"></div>
+    <div class="ov" id="o6"><h2>Ghép thẻ</h2><p>Lật hai thẻ mỗi lượt. Hai thẻ giống nhau thì giữ lại. Ghép hết 6 cặp với ít lượt nhất có thể.</p><button data-start="6">Bắt đầu</button></div>
+  </div>
+  <div class="hint">Chạm vào thẻ để lật</div>
+</section>
+
+<section class="game" id="g7">
+  <div class="hud"><div>Đã đoán: <b id="s7">0</b>/7</div><div></div><div><span>Ít nhất:</span> <b id="b7">-</b></div></div>
+  <div class="wrap">
+    <div class="guess">
+      <div class="txt" id="m7">Bấm bắt đầu để chơi</div>
+      <input id="in7" type="number" min="1" max="100" inputmode="numeric" placeholder="1 - 100">
+      <button class="btn" id="go7">Đoán</button>
+    </div>
+    <div class="ov" id="o7"><h2>Đoán số</h2><p>Mình nghĩ một số từ 1 đến 100. Bạn có 7 lượt để đoán, mình sẽ gợi ý cao hay thấp.</p><button data-start="7">Bắt đầu</button></div>
+  </div>
+  <div class="hint">Mẹo: đoán số ở giữa trước, rồi chia đôi khoảng còn lại</div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s);
+const store={get(k){try{return +localStorage.getItem(k)||0}catch(e){return 0}},set(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function showOv(id,title,text,btn){const o=$('#'+id);o.querySelector('h2').textContent=title;o.querySelector('p').textContent=text;o.querySelector('button').textContent=btn;o.style.display='flex';}
+function hideOv(id){$('#'+id).style.display='none';}
+const keys={};
+
+/* ---------- Game 1: Hứng trái cây ---------- */
+const G1=(()=>{
+  const cv=$('#c1'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const FRU=['🍎','🍐','🍊','🍋','🍇'];
+  let run=false,raf=0,last=0,px=W/2,tx=W/2,items=[],score=0,lives=3,spawn=0,time=0,flash=0;
+  function hud(){$('#s1').textContent=score;$('#l1').textContent='❤️'.repeat(Math.max(lives,0))||'💔';$('#b1').textContent=store.get('b1');}
+  function start(){px=tx=W/2;items=[];score=0;lives=3;spawn=0;time=0;flash=0;hud();run=true;last=performance.now();hideOv('o1');cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+  function stop(){run=false;cancelAnimationFrame(raf);}
+  function over(){run=false;if(score>store.get('b1'))store.set('b1',score);hud();showOv('o1','Hết lượt!','Bạn được '+score+' điểm','Chơi lại');}
+  function step(dt){
+    time+=dt;
+    if(keys.ArrowLeft)tx-=420*dt;
+    if(keys.ArrowRight)tx+=420*dt;
+    tx=Math.max(35,Math.min(W-35,tx));
+    px+=(tx-px)*Math.min(1,dt*18);
+    spawn-=dt;
+    if(spawn<=0){
+      spawn=Math.max(.35,.85-time*.01);
+      const r=Math.random(),type=r<.2?'bomb':r<.28?'star':'fruit';
+      items.push({x:20+Math.random()*(W-40),y:-20,v:140+time*3+Math.random()*60,type,e:type==='bomb'?'💣':type==='star'?'⭐':FRU[Math.random()*FRU.length|0]});
+    }
+    const by=H-50;
+    items.forEach(it=>it.y+=it.v*dt);
+    items=items.filter(it=>{
+      if(Math.abs(it.x-px)<40&&it.y>by-18&&it.y<by+24){
+        if(it.type==='bomb'){lives--;flash=.3;}
+        else score+=it.type==='star'?5:1;
+        return false;
+      }
+      return it.y<H+30;
+    });
+    flash=Math.max(0,flash-dt);
+    hud();
+    if(lives<=0)over();
+  }
+  function draw(){
+    const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2b4a8f');g.addColorStop(1,'#7cc4ff');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#3a9d4a';ctx.fillRect(0,H-14,W,14);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='30px serif';
+    items.forEach(it=>ctx.fillText(it.e,it.x,it.y));
+    ctx.font='60px serif';ctx.fillText('🧺',px,H-46);
+    if(flash>0){ctx.fillStyle='rgba(239,75,75,'+(flash/.3*.45)+')';ctx.fillRect(0,0,W,H);}
+  }
+  function loop(t){if(!run)return;const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);draw();if(run)raf=requestAnimationFrame(loop);}
+  function move(e){const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)/r.width*W;}
+  cv.addEventListener('pointerdown',move);cv.addEventListener('pointermove',move);
+  hud();draw();
+  return{start,stop};
+})();
+
+/* ---------- Game 2: Nhảy né gai ---------- */
+const G2=(()=>{
+  const cv=$('#c2'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,GY=214;
+  const PW=26,PH=34,PX=60,GRAV=1800,JUMP=620;
+  let run=false,raf=0,last=0,up=0,vy=0,obs=[],speed=230,dist=0,score=0,leg=0,clouds=[];
+  function hud(){$('#s2').textContent=Math.floor(score);$('#b2').textContent=store.get('b2');}
+  function start(){up=0;vy=0;obs=[];speed=230;dist=0;score=0;leg=0;
+    clouds=[{x:80,y:40,s:1},{x:300,y:70,s:.7},{x:450,y:30,s:.9}];
+    hud();run=true;last=performance.now();hideOv('o2');cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+  function stop(){run=false;cancelAnimationFrame(raf);}
+  function over(){run=false;const s=Math.floor(score);if(s>store.get('b2'))store.set('b2',s);hud();showOv('o2','Va phải gai!','Bạn được '+s+' điểm','Chơi lại');}
+  function jump(){if(run&&up<=0){vy=JUMP;}}
+  function spawnGroup(){
+    const n=speed>300&&Math.random()<.35?3:Math.random()<.35?2:1;
+    obs.push({x:W+20,n,w:n*22});
+  }
+  function step(dt){
+    speed=Math.min(520,230+score*1.2);
+    dist+=speed*dt;score+=speed*dt/12;leg+=dt*speed/18;
+    vy-=GRAV*dt;up+=vy*dt;if(up<=0){up=0;if(vy<0)vy=0;}
+    obs.forEach(o=>o.x-=speed*dt);
+    obs=obs.filter(o=>o.x+o.w>-10);
+    const lastO=obs[obs.length-1];
+    const minGap=.69*speed*1.15+30;
+    if(!lastO||(W-(lastO.x+lastO.w))>(lastO.gap||minGap)){
+      if(!lastO||W-(lastO.x+lastO.w)>=(lastO.nextGap||0)){spawnGroup();const o=obs[obs.length-1];o.nextGap=minGap+Math.random()*150;}
+    }
+    clouds.forEach(c=>{c.x-=speed*dt*.15*c.s;if(c.x<-60)c.x=W+60;});
+    const py=GY-PH-up;
+    for(const o of obs){
+      if(PX+PW-4>o.x+4&&PX+4<o.x+o.w-4&&py+PH>GY-20){over();return;}
+    }
+    hud();
+  }
+  function draw(){
+    const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1d2b57');g.addColorStop(1,'#f4a261');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(255,255,255,.35)';
+    clouds.forEach(c=>{ctx.beginPath();ctx.ellipse(c.x,c.y,34*c.s,12*c.s,0,0,7);ctx.fill();});
+    ctx.fillStyle='#2f2a3f';ctx.fillRect(0,GY,W,H-GY);
+    ctx.fillStyle='#4a4463';for(let x=-((dist)%40);x<W;x+=40)ctx.fillRect(x,GY+8,20,4);
+    ctx.fillStyle='#e8e6f2';
+    obs.forEach(o=>{for(let i=0;i<o.n;i++){const x=o.x+i*22;ctx.beginPath();ctx.moveTo(x,GY);ctx.lineTo(x+11,GY-26);ctx.lineTo(x+22,GY);ctx.closePath();ctx.fill();}});
+    // robot
+    const py=GY-PH-up;
+    ctx.fillStyle='#3b82f6';ctx.fillRect(PX,py+10,PW,PH-18);
+    ctx.fillStyle='#60a5fa';ctx.fillRect(PX+2,py,PW-4,14);
+    ctx.fillStyle='#fff';ctx.fillRect(PX+6,py+4,5,5);ctx.fillRect(PX+15,py+4,5,5);
+    ctx.fillStyle='#111';ctx.fillRect(PX+8,py+6,2,2);ctx.fillRect(PX+17,py+6,2,2);
+    ctx.fillStyle='#facc15';ctx.fillRect(PX+12,py-6,2,6);ctx.beginPath();ctx.arc(PX+13,py-7,3,0,7);ctx.fill();
+    ctx.fillStyle='#1e40af';
+    const l=up>0?0:Math.sin(leg)*5;
+    ctx.fillRect(PX+4,py+PH-8,7,8+Math.max(0,-l));ctx.fillRect(PX+15,py+PH-8,7,8+Math.max(0,l));
+  }
+  function loop(t){if(!run)return;const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);draw();if(run)raf=requestAnimationFrame(loop);}
+  cv.addEventListener('pointerdown',jump);
+  hud();clouds=[{x:80,y:40,s:1},{x:300,y:70,s:.7}];draw();
+  return{start,stop,jump};
+})();
+
+/* ---------- Game 3: Nhớ màu ---------- */
+const G3=(()=>{
+  const pads=[...document.querySelectorAll('.pad')];
+  let seq=[],pos=0,lock=true,active=false,ac=null,score=0;
+  const msg=t=>$('#m3').textContent=t;
+  function hud(){$('#s3').textContent=score;$('#b3').textContent=store.get('b3');}
+  function tone(i,d){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=[330,262,392,494][i];g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.stop(ac.currentTime+d);}catch(e){}}
+  async function flash(i,ms){pads[i].classList.add('on');tone(i,ms/1000);await sleep(ms);pads[i].classList.remove('on');await sleep(120);}
+  async function play(){
+    lock=true;msg('Xem kỹ nhé...');await sleep(500);
+    for(const i of seq){if(!active)return;await flash(i,Math.max(200,400-seq.length*12));}
+    if(!active)return;pos=0;lock=false;msg('Đến lượt bạn!');
+  }
+  function next(){if(!active)return;seq.push(Math.random()*4|0);play();}
+  function start(){seq=[];pos=0;score=0;active=true;hud();hideOv('o3');next();}
+  function stop(){active=false;lock=true;pads.forEach(p=>p.classList.remove('on'));}
+  async function press(i){
+    if(lock||!active)return;
+    lock=true;await flash(i,180);
+    if(!active)return;
+    if(i!==seq[pos]){
+      active=false;if(score>store.get('b3'))store.set('b3',score);hud();msg('Sai rồi!');
+      showOv('o3','Sai rồi!','Bạn nhớ được '+score+' vòng','Chơi lại');return;
+    }
+    pos++;lock=false;
+    if(pos===seq.length){lock=true;score=seq.length;hud();msg('Đúng rồi! 🎉');await sleep(700);next();}
+  }
+  pads.forEach((p,i)=>p.addEventListener('pointerdown',e=>{e.preventDefault();press(i);}));
+  hud();
+  return{start,stop};
+})();
+
+/* ---------- Game 4: Đập chuột ---------- */
+const G4=(()=>{
+  const wrap=$('#holes');
+  const holes=[];
+  let on=false,score=0,left=30,tick=null,spawnT=null,timers={};
+  for(let i=0;i<9;i++){
+    const b=document.createElement('button');b.className='hole';b.setAttribute('aria-label','Hố '+(i+1));
+    b.addEventListener('pointerdown',e=>{e.preventDefault();hit(i);});
+    wrap.appendChild(b);holes.push(b);
+  }
+  function hud(){$('#s4').textContent=score;$('#t4').textContent=left;$('#b4').textContent=store.get('b4');}
+  function down(i){clearTimeout(timers[i]);holes[i].classList.remove('up');holes[i].textContent='';delete holes[i].dataset.t;}
+  function clearAll(){clearInterval(tick);clearTimeout(spawnT);holes.forEach((_,i)=>down(i));}
+  function start(){clearAll();score=0;left=30;on=true;hud();hideOv('o4');
+    tick=setInterval(()=>{left--;hud();if(left<=0)end();},1000);spawn();}
+  function stop(){on=false;clearAll();}
+  function end(){on=false;clearAll();if(score>store.get('b4'))store.set('b4',score);hud();showOv('o4','Hết giờ!','Bạn được '+score+' điểm','Chơi lại');}
+  function spawn(){
+    if(!on)return;
+    const free=holes.map((h,i)=>i).filter(i=>!holes[i].dataset.t);
+    if(free.length){
+      const i=free[Math.random()*free.length|0],bomb=Math.random()<.2;
+      holes[i].textContent=bomb?'💣':'🐹';holes[i].dataset.t=bomb?'b':'m';holes[i].classList.add('up');
+      timers[i]=setTimeout(()=>down(i),Math.max(450,950-(30-left)*14));
+    }
+    spawnT=setTimeout(spawn,Math.max(250,650-(30-left)*10)+Math.random()*250);
+  }
+  function hit(i){
+    if(!on)return;const t=holes[i].dataset.t;if(!t)return;
+    score=Math.max(0,score+(t==='m'?1:-2));down(i);hud();
+  }
+  hud();
+  return{start,stop};
+})();
+
+/* ---------- Game 5: Rắn săn mồi ---------- */
+const G5=(()=>{
+  const cv=$('#c5'),ctx=cv.getContext('2d'),N=15,C=20;
+  let snake=[],dir={x:1,y:0},ndir=dir,food={x:10,y:7},score=0,run=false,tmr=null;
+  function hud(){$('#s5').textContent=score;$('#b5').textContent=store.get('b5');}
+  function place(){do{food={x:Math.random()*N|0,y:Math.random()*N|0};}while(snake.some(s=>s.x===food.x&&s.y===food.y));}
+  function start(){clearTimeout(tmr);snake=[{x:7,y:7},{x:6,y:7},{x:5,y:7}];dir=ndir={x:1,y:0};score=0;place();run=true;hud();hideOv('o5');draw();tmr=setTimeout(step,300);}
+  function stop(){run=false;clearTimeout(tmr);}
+  function end(){run=false;if(score>store.get('b5'))store.set('b5',score);hud();draw();showOv('o5','Game over','Bạn ăn được '+score+' quả táo','Chơi lại');}
+  function turn(dx,dy){if(!run)return;if(dir.x+dx===0&&dir.y+dy===0)return;ndir={x:dx,y:dy};}
+  function step(){
+    if(!run)return;
+    dir=ndir;
+    const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+    if(h.x<0||h.y<0||h.x>=N||h.y>=N||snake.some(s=>s.x===h.x&&s.y===h.y)){end();return;}
+    snake.unshift(h);
+    if(h.x===food.x&&h.y===food.y){score++;place();hud();}else snake.pop();
+    draw();
+    tmr=setTimeout(step,Math.max(70,150-score*4));
+  }
+  function draw(){
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){ctx.fillStyle=(x+y)%2?'#24305a':'#1f2950';ctx.fillRect(x*C,y*C,C,C);}
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='17px serif';
+    ctx.fillText('🍎',food.x*C+C/2,food.y*C+C/2+1);
+    snake.forEach((s,i)=>{ctx.fillStyle=i===0?'#9af0a8':'#3ecf5a';ctx.beginPath();if(ctx.roundRect)ctx.roundRect(s.x*C+1,s.y*C+1,C-2,C-2,5);else ctx.rect(s.x*C+1,s.y*C+1,C-2,C-2);ctx.fill();});
+    if(snake[0]){ctx.fillStyle='#111';const h=snake[0];ctx.fillRect(h.x*C+5,h.y*C+6,3,3);ctx.fillRect(h.x*C+12,h.y*C+6,3,3);}
+  }
+  let sx=0,sy=0;
+  cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;});
+  cv.addEventListener('pointerup',e=>{
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;
+    if(Math.abs(dx)>Math.abs(dy))turn(dx>0?1:-1,0);else turn(0,dy>0?1:-1);
+  });
+  document.querySelectorAll('.dpad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();const [x,y]=b.dataset.dir.split(',').map(Number);turn(x,y);}));
+  hud();draw();
+  return{start,stop,turn};
+})();
+
+/* ---------- Game 6: Ghép thẻ ---------- */
+const G6=(()=>{
+  const grid=$('#cards');
+  let cards=[],first=null,lock=false,moves=0,matched=0,active=false;
+  function hud(){$('#s6').textContent=moves;$('#b6').textContent=store.get('b6')||'-';}
+  function start(){
+    const e=['🐱','🐶','🦊','🐸','🐼','🦁'];
+    cards=[...e,...e].sort(()=>Math.random()-.5);
+    grid.innerHTML='';
+    cards.forEach((c,i)=>{const b=document.createElement('button');b.className='card';b.textContent='❓';b.setAttribute('aria-label','Thẻ '+(i+1));b.addEventListener('click',()=>flip(i,b));grid.appendChild(b);});
+    first=null;lock=false;moves=0;matched=0;active=true;hud();hideOv('o6');
+  }
+  function stop(){active=false;}
+  function close(b){b.classList.remove('open');b.textContent='❓';}
+  async function flip(i,b){
+    if(!active||lock||b.classList.contains('open')||b.classList.contains('done'))return;
+    b.classList.add('open');b.textContent=cards[i];
+    if(first===null){first={i,b};return;}
+    const f=first;first=null;moves++;hud();
+    if(cards[f.i]===cards[i]){
+      f.b.classList.remove('open');b.classList.remove('open');f.b.classList.add('done');b.classList.add('done');matched++;
+      if(matched===6){active=false;const best=store.get('b6');if(!best||moves<best)store.set('b6',moves);hud();await sleep(500);showOv('o6','Giỏi quá! 🎉','Bạn ghép xong trong '+moves+' lượt','Chơi lại');}
+    }else{
+      lock=true;await sleep(700);close(f.b);close(b);lock=false;
+    }
+  }
+  hud();
+  return{start,stop};
+})();
+
+/* ---------- Game 7: Đoán số ---------- */
+const G7=(()=>{
+  let n=0,tries=0,active=false;
+  const say=t=>$('#m7').textContent=t;
+  function hud(){$('#s7').textContent=tries;$('#b7').textContent=store.get('b7')||'-';}
+  function start(){n=1+Math.random()*100|0;tries=0;active=true;$('#in7').value='';say('Mình đang nghĩ một số từ 1 đến 100. Bạn có 7 lượt!');hud();hideOv('o7');}
+  function stop(){active=false;}
+  function guess(){
+    if(!active)return;
+    const v=parseInt($('#in7').value,10);
+    if(!(v>=1&&v<=100)){say('Nhập một số từ 1 đến 100 nhé');return;}
+    tries++;$('#in7').value='';hud();
+    if(v===n){
+      active=false;const best=store.get('b7');if(!best||tries<best)store.set('b7',tries);hud();
+      showOv('o7','Đúng rồi! 🎉','Số đó là '+n+'. Bạn đoán trong '+tries+' lượt','Chơi lại');
+    }else if(tries>=7){
+      active=false;showOv('o7','Hết lượt','Số đúng là '+n,'Chơi lại');
+    }else say(v<n?v+' thấp quá, đoán số lớn hơn nhé ⬆️':v+' cao quá, đoán số nhỏ hơn nhé ⬇️');
+  }
+  $('#go7').addEventListener('click',guess);
+  $('#in7').addEventListener('keydown',e=>{if(e.key==='Enter')guess();});
+  hud();
+  return{start,stop};
+})();
+
+/* ---------- Chuyển game ---------- */
+const games={1:G1,2:G2,3:G3,4:G4,5:G5,6:G6,7:G7};
+let cur=1;
+function select(n){
+  Object.values(games).forEach(g=>g.stop());
+  cur=n;
+  document.querySelectorAll('.game').forEach(s=>s.classList.toggle('show',s.id==='g'+n));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('sel',b.dataset.g==n));
+  const o=$('#o'+n);o.style.display='flex';
+  if(n===3)$('#m3').textContent='Nhấn bắt đầu để chơi';
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>select(+b.dataset.g)));
+document.querySelectorAll('[data-start]').forEach(b=>b.addEventListener('click',()=>games[b.dataset.start].start()));
+addEventListener('keydown',e=>{
+  if(!e.target.matches('input')&&/^[1-7]$/.test(e.key)){select(+e.key);return;}
+  if([1,2,5].includes(cur)&&(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)||e.key===' '))e.preventDefault();
+  keys[e.key]=true;
+  if(cur===2&&(e.code==='Space'||e.key==='ArrowUp'))G2.jump();
+  if(cur===5){const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(m)G5.turn(m[0],m[1]);}
+});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)select(cur);});
+</script>
+</body>
+</html>

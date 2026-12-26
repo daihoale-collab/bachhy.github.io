@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game nuôi mèo</title>
+<style>
+:root{--bg:#fbfaf6;--fg:#23236b;--card:#fff;--line:#2b2b8a;--mut:#6a6a9a;--ok:#3aa21f;--bad:#e5412d;--gold:#e8b800;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17172b;--fg:#d8d8ff;--card:#222244;--line:#8a8aff;--mut:#9a9acb;--gold:#ffd84a}}
+:root[data-theme="dark"]{--bg:#17172b;--fg:#d8d8ff;--card:#222244;--line:#8a8aff;--mut:#9a9acb;--gold:#ffd84a}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:"Comic Sans MS","Chalkboard SE","Segoe Print",cursive,sans-serif;max-width:720px;margin:0 auto;padding:10px}
+button{font:inherit;color:var(--fg);background:var(--card);border:3px solid var(--line);border-radius:12px;padding:6px 12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.on{background:var(--line);color:var(--bg)}
+.box{border:3px solid var(--line);border-radius:10px;background:var(--card);padding:8px}
+.top{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start}
+.bar{height:20px;border:3px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.bar i{display:block;height:100%}
+.row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.money{color:var(--gold);font-weight:bold;text-align:right;max-width:220px}
+.money small{display:block;font-size:.55rem;line-height:1.1;word-break:break-all;max-height:3.4em;overflow:auto}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.tabs button{font-size:.8rem;padding:6px 2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.item{border:3px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--card)}
+.item .big{font-size:2rem;line-height:1.2}
+.sw{width:42px;height:42px;border-radius:50%;margin:0 auto;border:3px solid var(--line)}
+.price{color:var(--gold);font-weight:bold}
+.msg{min-height:2.6em;margin:6px 0}
+.pl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.pl span{border:3px solid var(--line);border-radius:20px;padding:2px 10px;font-size:.8rem}
+.pl .me{background:var(--line);color:var(--bg)}
+.pl .dead{opacity:.4;text-decoration:line-through}
+.center{text-align:center}
+h1{margin:6px 0;font-size:1.6rem}
+svg{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const FOODS=[{id:'f1',e:'🌰',p:1,v:8,n:'Hạt nhỏ'},{id:'f2',e:'🥜',p:10,v:25,n:'Hạt vừa'},{id:'f3',e:'🍖',p:30,v:45,n:'Hạt thịt'},{id:'f4',e:'🫐',p:90,v:70,n:'Hạt xanh'},{id:'f5',e:'🐟',p:200,v:90,n:'Cá'},{id:'f6',e:'🐠',p:500,v:100,n:'Cá to'}];
+const CARE=[{id:'g',c:'#6b7a6b',n:'Bạn xám',p:1,ch:.3,d:'Hay quên, 30% cho ăn'},{id:'r',c:'#e5412d',n:'Bạn đỏ',p:50,ch:.7,d:'Khá ổn, 70% cho ăn'},{id:'gr',c:'#3aa21f',n:'Bạn xanh',p:60,ch:1,d:'Chu đáo, cho ăn đến no'}];
+const HEADS=[{id:'blue',n:'Sọc xanh (mặc định)',p:0},{id:'none',n:'Không hoa văn',p:0},{id:'orange',n:'Sọc cam',p:60},{id:'rainbow',n:'Tai nghe cầu vồng',p:100},{id:'gray',n:'Sọc xám',p:150},{id:'ps',n:'PlayStation',p:1000}];
+const FURS=[{id:'def',n:'Xám xanh (mặc định)',c:'#5f6f62',p:0},{id:'red',n:'Đỏ',c:'#e5412d',p:20},{id:'yellow',n:'Vàng',c:'#f2c230',p:40},{id:'navy',n:'Xanh đậm',c:'#2b2f8f',p:250},{id:'gray',n:'Xám',c:'#9aa0a6',p:350}];
+const PC=['#3aa21f','#e5412d','#2b5fd9','#f08a24'],NM=['Xanh lá','Đỏ','Xanh dương','Cam'];
+const TABS=['👤 Người chăm','🍽️ Đồ ăn','🐱 Đầu mèo','🎨 Màu lông'];
+let G=null;
+const $=s=>document.getElementById(s);
+const P=()=>G.ps[G.cur];
+const money=(p)=>`<b>🪙 ∞ $</b><small>Vô hạn tiền</small>`;
+
+function cat(p){
+ const f=FURS.find(x=>x.id===p.fur).c,h=p.head,sad=p.hunger<25;
+ let hp='';
+ if(h==='blue')hp=[140,150,160].map(x=>`<line x1="${x}" y1="55" x2="${x}" y2="68" stroke="#2a2a8a" stroke-width="4"/>`).join('');
+ if(h==='orange')hp=[140,150,160].map(x=>`<line x1="${x}" y1="55" x2="${x}" y2="68" stroke="#f08a24" stroke-width="4"/>`).join('');
+ if(h==='gray')hp=[140,150,160].map(x=>`<line x1="${x}" y1="55" x2="${x}" y2="68" stroke="#8b9096" stroke-width="4"/>`).join('');
+ if(h==='rainbow')hp=`<path d="M122 82 A28 28 0 0 1 178 82" fill="none" stroke="#3a3a8a" stroke-width="5"/><circle cx="122" cy="86" r="8" fill="#e5412d"/><circle cx="178" cy="86" r="8" fill="#f2c230"/>`;
+ if(h==='ps')hp=`<g font-size="10" fill="#1d3fa8" font-weight="bold" text-anchor="middle"><text x="140" y="64">✕</text><text x="160" y="64">○</text><text x="140" y="74">□</text><text x="160" y="74">△</text></g>`;
+ const eye=sad?`<path d="M138 82q4-4 8 0M156 82q4-4 8 0" stroke="#111" stroke-width="2" fill="none"/>`:`<circle cx="142" cy="82" r="3" fill="#111"/><circle cx="158" cy="82" r="3" fill="#111"/>`;
+ const mouth=sad?`<path d="M144 96q6-5 12 0" stroke="#111" stroke-width="2" fill="none"/>`:`<path d="M144 92q6 6 12 0" stroke="#111" stroke-width="2" fill="none"/>`;
+ return `<path d="M58 108 Q30 100 40 70" stroke="${f}" stroke-width="9" fill="none" stroke-linecap="round"/>
+<ellipse cx="100" cy="112" rx="50" ry="26" fill="${f}"/>
+<g stroke="#2a2a8a" stroke-width="4" opacity=".7"><line x1="85" y1="90" x2="85" y2="106"/><line x1="98" y1="88" x2="98" y2="106"/><line x1="111" y1="90" x2="111" y2="106"/></g>
+<rect x="68" y="124" width="10" height="26" rx="4" fill="${f}"/><rect x="118" y="124" width="10" height="26" rx="4" fill="${f}"/>
+<polygon points="126,62 130,36 144,54" fill="${f}"/><polygon points="174,62 170,36 156,54" fill="${f}"/>
+<circle cx="150" cy="82" r="28" fill="${f}"/>${hp}${eye}${mouth}`;
+}
+function stick(c,x,y,s){return `<g transform="translate(${x} ${y}) scale(${s})" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"><circle cx="0" cy="0" r="14" fill="${c}"/><line x1="0" y1="14" x2="0" y2="54"/><line x1="-22" y1="30" x2="22" y2="30"/><line x1="0" y1="54" x2="-14" y2="82"/><line x1="0" y1="54" x2="14" y2="82"/></g>`}
+function scene(p){
+ const cg=p.care?CARE.find(c=>c.id===p.care):null;
+ return `<svg viewBox="0 0 340 170" role="img" aria-label="Mèo của bạn">${cat(p)}
+ <polygon points="212,152 276,152 268,134 220,134" fill="none" stroke="#999" stroke-width="3"/><circle cx="232" cy="130" r="3" fill="#7a3b2e"/><circle cx="244" cy="127" r="3" fill="#7a3b2e"/><circle cx="256" cy="130" r="3" fill="#7a3b2e"/>
+ ${stick(p.col,300,38,1)}${cg?stick(cg.c,220,38,.7)+`<text x="195" y="22" font-size="11" fill="currentColor">${cg.n}</text>`:''}</svg>`;
+}
+function bars(p){
+ const hc=p.hunger>50?'#3aa21f':p.hunger>25?'#f2c230':'#e5412d';
+ return `<div><div class="row">😋<div class="bar" style="flex:1"><i style="width:${p.happy}%;background:#f2a1d0"></i></div></div>
+ <div class="row">🐟<div class="bar" style="flex:1"><i style="width:${p.hunger}%;background:${hc}"></i></div><b>${p.hunger>=90?'NO':p.hunger<=0?'ĐÓI!':p.hunger}</b></div>
+ <div>${p.starve>0?`⚠️ Đói ${p.starve}/3 ngày`:'Mèo đang ổn'}</div></div>`;
+}
+function shop(p){
+ const t=G.tab;let h='<div class="grid">';
+ const b=BigInt;
+ if(t===0)CARE.forEach(c=>{const on=p.care===c.id;h+=`<div class="item"><svg viewBox="-30 -20 60 110" width="50">${stick(c.c,0,0,1)}</svg><div><b>${c.n}</b></div><div style="font-size:.75rem">${c.d}</div><div class="price">${c.p}$ / ngày</div><button onclick="hire('${c.id}')">${on?'Sa thải':'Thuê'}</button></div>`});
+ if(t===1)FOODS.forEach(f=>{h+=`<div class="item"><div class="big">${f.e}</div><div>${f.n} (+${f.v})</div><div class="price">${f.p}$</div><div class="row" style="justify-content:center"><button onclick="buy('${f.id}')">Mua</button><button onclick="feed('${f.id}')" ${p.inv[f.id]?'':'disabled'}>Cho ăn (${p.inv[f.id]||0})</button></div></div>`});
+ if(t===2)HEADS.forEach(x=>{const own=p.ohead.includes(x.id),on=p.head===x.id;h+=`<div class="item"><div class="big">🐱</div><div>${x.n}</div><div class="price">${x.p?x.p+'$':'Miễn phí'}</div><button class="${on?'on':''}" onclick="gear('head','${x.id}')">${on?'Đang dùng':own?'Dùng':'Mua'}</button></div>`});
+ if(t===3)FURS.forEach(x=>{const own=p.ofur.includes(x.id),on=p.fur===x.id;h+=`<div class="item"><div class="sw" style="background:${x.c}"></div><div>${x.n}</div><div class="price">${x.p?x.p+'$':'Miễn phí'}</div><button class="${on?'on':''}" onclick="gear('fur','${x.id}')">${on?'Đang dùng':own?'Dùng':'Mua'}</button></div>`});
+ return h+'</div>';
+}
+function R(){
+ if(!G){$('app').innerHTML=`<div class="center"><h1>🐱 Game nuôi mèo</h1><p>Chăm mèo bằng tiền. Để mèo đói 3 ngày là thua!</p><p>Bạn muốn chơi mấy người?</p><div class="row" style="justify-content:center">${[1,2,3,4].map(n=>`<button onclick="start(${n})">${n} người</button>`).join('')}</div><p style="font-size:.8rem">Người 1 là màu xanh lá. Nhiều người thì thay nhau chơi, mỗi người một con mèo.</p></div>`;return}
+ const p=P();
+ const pl=G.ps.map(q=>`<span class="${q.i===G.cur?'me':''} ${q.alive?'':'dead'}" style="border-color:${q.col}">${NM[q.i]}</span>`).join('');
+ if(G.over){$('app').innerHTML=`<div class="pl">${pl}</div><div class="box center"><h1>${G.over}</h1><p>Đã qua ${G.day} ngày.</p><button onclick="G=null;R()">Chơi lại</button></div>`;return}
+ $('app').innerHTML=`<div class="pl">${pl}</div>
+ <div class="top"><div class="box">${bars(p)}</div><div class="box money">${money(p)}</div></div>
+ <div class="box center" style="margin-top:8px">${scene(p)}<div>Ngày ${G.day} · Lượt của <b style="color:${p.col}">${NM[p.i]}</b></div></div>
+ <div class="msg">${G.msg}</div>
+ <div class="row"><button onclick="pet()">🤚 Vuốt ve</button><button onclick="endTurn()" style="margin-left:auto">${G.n>1?'Kết thúc lượt':'Qua ngày mới'} ⏭</button></div>
+ <div class="tabs">${TABS.map((x,i)=>`<button class="${G.tab===i?'on':''}" onclick="G.tab=${i};R()">${x}</button>`).join('')}</div>
+ <div class="box">${shop(p)}</div>`;
+}
+function start(n){G={n,day:1,cur:0,tab:1,over:null,msg:'Bắt đầu! Mua đồ ăn và cho mèo ăn nhé 🐱',ps:[...Array(n)].map((_,i)=>({i,col:PC[i],money:BigInt('9'.repeat(300)),hunger:100,happy:80,starve:0,alive:true,inv:{},fur:'def',head:'blue',ofur:['def'],ohead:['blue','none'],care:null}))};R()}
+function pay(p,x){return true}
+function buy(id){const p=P(),f=FOODS.find(x=>x.id===id);if(!pay(p,f.p))return;p.inv[id]=(p.inv[id]||0)+1;G.msg=`Đã mua ${f.n}.`;R()}
+function feed(id){const p=P(),f=FOODS.find(x=>x.id===id);if(!p.inv[id])return;p.inv[id]--;p.hunger=Math.min(100,p.hunger+f.v);p.happy=Math.min(100,p.happy+Math.round(f.v/10));G.msg=`Mèo ăn ${f.n}, no hơn rồi! 😋`;R()}
+function pet(){const p=P();p.happy=Math.min(100,p.happy+5);G.msg='Mèo kêu gừ gừ 😸';R()}
+function hire(id){const p=P();if(p.care===id){p.care=null;G.msg='Đã sa thải người chăm.'}else{p.care=id;G.msg='Đã thuê! Tiền công trừ vào cuối mỗi ngày. Nhớ mua sẵn đồ ăn nhé.'}R()}
+function gear(k,id){const p=P(),list=k==='fur'?FURS:HEADS,x=list.find(i=>i.id===id),own=k==='fur'?p.ofur:p.ohead;
+ if(!own.includes(id)){if(!pay(p,x.p))return;own.push(id)}p[k]=id;G.msg=`Đã chọn ${x.n}.`;R()}
+function autoFeed(p,full){
+ const need=()=>100-p.hunger,have=FOODS.filter(f=>p.inv[f.id]>0);
+ if(!have.length)return 0;let n=0;
+ do{const s=have.filter(f=>p.inv[f.id]>0&&f.v>=need()).sort((a,b)=>a.v-b.v)[0]||have.filter(f=>p.inv[f.id]>0).sort((a,b)=>b.v-a.v)[0];
+  if(!s)break;p.inv[s.id]--;p.hunger=Math.min(100,p.hunger+s.v);n++}while(full&&p.hunger<70&&n<4);
+ return n;
+}
+function endTurn(){
+ const nxt=G.ps.find(q=>q.alive&&q.i>G.cur);
+ if(nxt){G.cur=nxt.i;G.msg=`Đến lượt ${NM[nxt.i]}.`;R();return}
+ let notes=[];
+ G.ps.filter(q=>q.alive).forEach(p=>{
+  if(p.care){const c=CARE.find(x=>x.id===p.care);
+   if(true){
+    if(Math.random()<c.ch){const n=autoFeed(p,c.id==='gr');if(n)notes.push(`${NM[p.i]}: ${c.n} đã cho mèo ăn.`);else notes.push(`${NM[p.i]}: ${c.n} không có đồ ăn để cho!`)}
+    else notes.push(`${NM[p.i]}: ${c.n} quên cho mèo ăn.`)}
+   else{p.care=null;notes.push(`${NM[p.i]}: hết tiền thuê người chăm.`)}}
+  p.hunger=Math.max(0,p.hunger-45);p.happy=Math.max(0,p.happy-8);
+  if(p.hunger<=0)p.starve++;else p.starve=0;
+  if(p.starve>=3){p.alive=false;notes.push(`💀 Mèo của ${NM[p.i]} đã bị bỏ đói 3 ngày!`)}
+ });
+ G.day++;
+ const alive=G.ps.filter(q=>q.alive);
+ if(alive.length===0)G.over=G.n>1?'Tất cả đều thua 😿':'Bạn thua rồi 😿';
+ else if(G.n>1&&alive.length===1)G.over=`${NM[alive[0].i]} thắng! 🏆`;
+ G.cur=alive.length?alive[0].i:0;G.msg=`Sang ngày ${G.day}. `+notes.join(' ');R();
+}
+R();
+</script>
+</body>
+</html>

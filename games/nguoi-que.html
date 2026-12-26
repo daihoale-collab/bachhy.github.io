@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Người Que Cứu Thế Giới</title>
+<meta name="claude:search" content="Game hành động người que chạy trên trình duyệt, dựa theo một bức tranh trẻ em vẽ bằng bút dạ. Bạn điều khiển người que màu cam cùng hai đồng đội để đánh và bắn ba kẻ xấu cho ngất xỉu, rồi cả đám người que nhiều màu ăn mừng. Giao diện giấy trắng nét bút lông.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e9e6df;--ink:#2b2b33;--paper:#fbfbff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1d24;--ink:#ecebf2}}
+:root[data-theme="dark"]{--bg:#1d1d24;--ink:#ecebf2}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Comic Sans MS","Chalkboard SE","Marker Felt",cursive,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+canvas{width:100%;max-width:800px;aspect-ratio:16/9;background:var(--paper);border-radius:6px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.pad{display:flex;gap:8px;width:100%;max-width:800px;justify-content:space-between}
+.pad div{display:flex;gap:8px}
+button{font:inherit;font-size:22px;min-width:58px;height:54px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);color:#2b2b33;touch-action:none}
+button:active{background:#ffb27a}
+button:focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
+small{opacity:.75;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="g" width="800" height="450" aria-label="Màn chơi"></canvas>
+<div class="pad">
+ <div><button data-k="ArrowLeft" aria-label="Trái">◀</button><button data-k="ArrowRight" aria-label="Phải">▶</button><button data-k="ArrowUp" aria-label="Nhảy">⤒</button></div>
+ <div><button data-k="j" aria-label="Đánh">⚔️</button><button data-k="k" aria-label="Bắn">🔫</button></div>
+</div>
+<small>Di chuyển: ← → hoặc A D, nhảy: ↑ hoặc W · Đánh: J hoặc Space · Bắn: K · Chơi lại: R</small>
+<script>
+const cv=document.getElementById('g'),x=cv.getContext('2d');
+const W=800,G=385,keys={};
+let P,A,E,B,C,S,T,Q,kills,hits;
+const ORANGE='#e8622c',RED='#d8212b',BLK='#33333a',GRY='#5d6e66';
+const cols=['#d8212b','#2fa04a','#f1c933','#2f7fd8','#2fa04a','#d8212b','#f1c933'];
+
+function reset(){
+ P={x:400,y:G,vy:0,hp:5,face:1,cd:0,sc:0,atk:0,inv:0,walk:0};
+ A=[{x:330,y:G,face:1,cd:0,atk:0,walk:0,k:'m'},{x:260,y:G,face:1,cd:0,atk:0,walk:0,k:'g'}];
+ E=[];B=[];C=[];S='play';T=0;kills=0;hits=0;
+ E=[0,1,2].map(i=>({type:i,x:[520,640,740][i],y:G,hp:6,face:-1,cd:0,atk:0,stun:0,st:'live',walk:0}));Q=[];
+}
+function nearest(ax){let b=null,d=1e9;for(const e of E)if(e.st=='live'){const k=Math.abs(e.x-ax);if(k<d){d=k;b=e}}return b}
+function hurt(e,n,dir){hits++;e.fl=.45;e.w=['Ái!','Úi da!','Đau quá!'][Math.floor(Math.random()*3)];
+ }
+function fig(X,Y,s,o){
+ x.save();x.translate(X,o.faint?Y-14*s:Y);x.scale(s,s);
+ if(o.faint)x.rotate((o.face||1)*Math.PI/2);
+ x.lineWidth=5;x.lineCap='round';x.lineJoin='round';x.strokeStyle=o.col;x.fillStyle=o.fill||'#fff';
+ const f=o.face||1,sw=o.faint?0:Math.sin(o.walk||0)*10;
+ const L=(a,b,c,d)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()};
+ if(o.girl){x.beginPath();x.moveTo(0,-66);x.lineTo(-17,-28);x.lineTo(17,-28);x.closePath();x.stroke();L(-6,-28,-8,0);L(6,-28,8,0)}
+ else{L(0,-40,-10+sw,0);L(0,-40,10-sw,0);L(0,-40,0,-68)}
+ let hx=f*20,hy=-50;
+ if(o.pose==2){L(0,-62,-16,-90);L(0,-62,16,-90)}
+ else if(o.atk>0||o.gun){hx=f*34;hy=-62;L(0,-62,hx,hy);L(0,-62,-f*12,-50)}
+ else{L(0,-62,hx,hy);L(0,-62,-f*14,-50)}
+ if(o.weapon&&!o.faint){x.strokeStyle='#111';x.lineWidth=7;x.beginPath();x.moveTo(hx+f*2,hy-14);x.lineTo(hx+f*1,hy+2);x.lineTo(hx+f*16,hy-6);x.stroke();x.strokeStyle=o.col;x.lineWidth=5}
+ if(o.gun&&!o.faint){x.fillStyle='#111';x.fillRect(f>0?hx:hx-14,hy-6,14,7)}
+ x.fillStyle=o.fill||'#fff';x.beginPath();x.arc(0,-83,14,0,7);x.fill();x.stroke();
+ if(o.girl){x.fillStyle=o.col;x.beginPath();x.arc(0,-83,14,0,7);x.fill();
+  x.beginPath();x.ellipse(-15,-80,6,17,.2,0,7);x.stroke();x.beginPath();x.ellipse(15,-80,6,17,-.2,0,7);x.stroke()}
+ if(o.glasses){x.lineWidth=4;x.strokeStyle='#111';x.strokeRect(-12,-90,10,8);x.strokeRect(2,-90,10,8);L(-2,-86,2,-86)}
+
+ x.restore()}
+
+function spectators(){
+ const xs=[300,360,430,525,605,665,740];
+ xs.forEach((px,i)=>{const j=Math.abs(Math.sin(T*6+i*1.3))*26;if(i==1){x.save();x.translate(px+10,150-j);x.scale(.62,.62);x.strokeStyle='#4a4a52';x.lineWidth=6;x.lineJoin='round';x.lineCap='round';x.beginPath();x.moveTo(-38,2);x.lineTo(-26,-82);x.quadraticCurveTo(-18,-128,0,-136);x.quadraticCurveTo(18,-128,26,-82);x.lineTo(38,2);x.stroke();x.restore()}
+  fig(px+(i<7?10:0),150-j,.62,{col:cols[i],fill:cols[i],face:1,pose:2,walk:0})})}
+function backdrop(){
+ x.strokeStyle='#5d6e66';x.lineWidth=7;x.lineJoin='round';
+ [[30,30,50,80],[215,35,48,80],[285,25,44,80]].forEach(r=>{});
+ [[40,30,48,80],[185,30,48,80]].forEach(r=>x.strokeRect(...r));
+ 
+ 
+ x.strokeRect(80,30,0,0);
+ x.strokeStyle='#4a4a52';x.lineWidth=5;x.beginPath();x.moveTo(135,80);x.lineTo(150,40);x.lineTo(165,80);x.lineTo(180,100);x.lineTo(120,100);x.closePath();x.stroke();
+ x.fillStyle=RED;x.beginPath();x.arc(135,70,14,0,7);x.fill();
+ x.strokeStyle='#bdbdc8';x.lineWidth=2;x.setLineDash([6,8]);x.beginPath();x.moveTo(0,G+2);x.lineTo(W,G+2);x.stroke();x.setLineDash([])}
+
+function gy(){for(const e of E)if(Math.abs(P.x-e.x)<48)return G-20;return G}
+function update(d){
+ T+=d;for(const e of E)e.fl-=d;
+ if(S!='play'){C.forEach(c=>{c.y+=c.v*d;c.x+=Math.sin(T*3+c.p)*20*d;if(c.y>460)c.y=-10});return}
+ const l=keys.ArrowLeft||keys.a,r=keys.ArrowRight||keys.d;
+ if(l){P.x-=240*d;P.face=-1;P.walk+=d*14}
+ if(r){P.x+=240*d;P.face=1;P.walk+=d*14}
+ P.x=Math.max(20,Math.min(W-20,P.x));
+ if((keys.ArrowUp||keys.w)&&P.y>=gy()-1){P.vy=-560}
+ const g0=gy();P.vy+=1500*d;P.y=Math.min(g0,P.y+P.vy*d);if(P.y>=g0)P.vy=0;
+ P.cd-=d;P.atk-=d;P.inv-=d;P.sc-=d;
+ if((keys.j||keys[' '])&&P.cd<=0){P.cd=.4;P.atk=.22;
+  const on=E.find(e=>Math.abs(P.x-e.x)<48);if(on)hurt(on,1,P.face);else for(const e of E)if(e.st=='live'&&(e.x-P.x)*P.face>-10&&Math.abs(e.x-P.x)<75&&Math.abs(e.y-P.y)<60)hurt(e,1,P.face)}
+ if(keys.k&&P.sc<=0){P.sc=.55;const on=E.find(e=>Math.abs(P.x-e.x)<48);if(on)hurt(on,1,P.face);B.push({x:P.x+P.face*24,y:P.y-55,vx:P.face*540,c:ORANGE,skip:!!on})}
+ // spawn
+ for(const q of Q)if(!q.done&&T>=q.t){q.done=1;
+  E.push({type:q.type,x:q.side?W+40:-40,y:G,hp:[4,5,4][q.type],face:q.side?-1:1,cd:1,atk:0,stun:0,st:'live',walk:0})}
+ // allies
+ for(const a of A){a.cd-=d;a.atk-=d;if(!a.t)a.t=E[a.k=='m'?0:1];const t=a.t;a.y=(Math.abs(a.x-t.x)<10)?G-20:G;
+  if(a.k=='m'){const tx=t?t.x:P.x-60;
+   if(Math.abs(tx-a.x)>(t?8:20)){a.face=tx>a.x?1:-1;a.x+=a.face*150*d;a.walk+=d*12}
+   else if(t){if(a.cd<=0){a.cd=.9;a.atk=.22;hurt(t,1,a.face)}}}
+  else{const tx=t.x;
+   if(Math.abs(tx-a.x)>8){a.face=tx>a.x?1:-1;a.x+=Math.sign(tx-a.x)*140*d;a.walk+=d*12}
+   if(t){if(Math.abs(t.x-a.x)>10)a.face=t.x>a.x?1:-1;if(a.cd<=0&&Math.abs(t.x-a.x)<10){a.cd=1.1;hurt(t,1,a.face);B.push({x:a.x+a.face*26,y:a.y-58,vx:a.face*480,c:BLK,skip:1})}}}}
+ // bullets
+ for(const b of B){b.x+=b.vx*d;for(const e of E)if(e.st=='live'&&!b.dead&&!b.skip&&Math.abs(b.x-e.x)<20&&Math.abs(b.y-(e.y-45))<48){b.dead=1;hurt(e,1,Math.sign(b.vx))}
+  if(b.x<-20||b.x>W+20)b.dead=1}
+ B=B.filter(b=>!b.dead);
+ // enemies
+ for(const e of E){continue;e.cd-=d;e.atk-=d;e.stun-=d;
+  if(e.stun>0)continue;
+  const dx=P.x-e.x;e.face=dx>0?1:-1;
+  if(Math.abs(dx)>46){e.x+=e.face*[80,70,95][e.type]*d;e.walk+=d*10}
+  else if(e.cd<=0){e.cd=1.2;e.atk=.22;if(P.inv<=0&&Math.abs(P.y-e.y)<50){P.hp--;P.inv=1;P.x+=e.face*30}}}
+ if(P.hp<=0){S='lose'}
+ else if(false){S='win';T=0;
+  for(let i=0;i<90;i++)C.push({x:Math.random()*W,y:Math.random()*-450,v:60+Math.random()*120,p:Math.random()*6,c:cols[i%7]})}
+}
+
+function draw(){
+ x.clearRect(0,0,W,450);backdrop();spectators();
+ const ec=[{col:BLK,glasses:1},{col:RED,fill:'#fff'},{col:GRY}];
+ E.forEach(e=>{const sh=e.fl>0?Math.sin(T*70)*4:0;fig(e.x+sh,e.y,1,{...ec[e.type],face:e.face,walk:0,atk:0,faint:true});x.textAlign='center';x.font='20px "Comic Sans MS",cursive';x.fillStyle='#2b2b33';if(e.fl>0)x.fillText(e.w,e.x,e.y-50-(.45-e.fl)*30);if(e.hp<=0)x.fillText('💫',e.x,e.y-40)});
+ A.forEach(a=>fig(a.x,a.y,1,a.k=='g'?{col:BLK,girl:1,gun:1,face:a.face,walk:a.walk}:{col:BLK,face:a.face,walk:a.walk,atk:a.atk,weapon:1}));
+ if(!(P.inv>0&&Math.floor(T*14)%2)||S!='play')fig(P.x,P.y,1,{col:ORANGE,face:P.face,walk:P.walk,atk:P.atk,weapon:1,faint:S=='lose'});
+ if(P.atk>0){x.strokeStyle='rgba(232,98,44,.7)';x.lineWidth=5;x.beginPath();x.arc(P.x+P.face*30,P.y-58,34,P.face>0?-1.1:Math.PI-1.1+1.1*0,P.face>0?1.1:Math.PI+1.1);x.stroke()}
+ B.forEach(b=>{x.fillStyle=b.c;x.beginPath();x.arc(b.x,b.y,5,0,7);x.fill()});
+ C.forEach(c=>{x.fillStyle=c.c;x.fillRect(c.x,c.y,8,8)});
+ x.fillStyle='#2b2b33';x.font='22px "Comic Sans MS",cursive';x.textAlign='left';
+ x.fillText('❤'.repeat(0)+'Số đòn đã đánh: '+hits,16,436);
+ x.textAlign='center';
+ if(S=='win'){x.font='40px "Comic Sans MS",cursive';x.fillStyle=ORANGE;x.fillText('Thế giới đã được cứu!',W/2,250);
+  x.font='20px "Comic Sans MS",cursive';x.fillStyle='#2b2b33';x.fillText('Chạm vào màn hình hoặc nhấn R để chơi lại',W/2,282)}
+ if(S=='lose'){x.font='34px "Comic Sans MS",cursive';x.fillStyle=RED;x.fillText('Bạn bị ngất rồi!',W/2,230);
+  x.font='20px "Comic Sans MS",cursive';x.fillStyle='#2b2b33';x.fillText('Chạm vào màn hình hoặc nhấn R để thử lại',W/2,262)}
+}
+let last=performance.now();
+function loop(n){const d=Math.min(.033,(n-last)/1000);last=n;update(d);draw();requestAnimationFrame(loop)}
+addEventListener('keydown',e=>{const k=e.key.length>1?e.key:e.key.toLowerCase();
+ if(k=='r')reset();keys[k]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.key.length>1?e.key:e.key.toLowerCase()]=0});
+document.querySelectorAll('button').forEach(b=>{
+ const k=b.dataset.k,on=e=>{e.preventDefault();keys[k]=1},off=e=>{e.preventDefault();keys[k]=0};
+ b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(v=>b.addEventListener(v,off))});
+cv.addEventListener('pointerdown',()=>{if(S!='play')reset()});
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

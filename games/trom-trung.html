@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trộm trứng gà</title>
+<style>
+:root{--bg:#e9e6f0;--ink:#222;--paper:#fbfaff;--wall:#b8a04a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1b26;--ink:#eee}}
+:root[data-theme="dark"]{--bg:#1d1b26;--ink:#eee}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Comic Sans MS","Chalkboard SE","Marker Felt",cursive;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none}
+#hud{display:flex;gap:18px;align-items:center;font-size:22px;margin-bottom:6px;font-weight:bold}
+canvas{background:var(--paper);border:6px solid var(--wall);border-radius:6px;max-width:96vw;max-height:78vh;touch-action:none}
+#msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(251,250,255,.93);color:#222;text-align:center;padding:20px}
+#msg h1{font-size:40px;margin:0 0 8px}
+#msg p{font-size:19px;margin:4px 0;max-width:420px}
+#msg button{margin-top:16px;font:inherit;font-size:24px;padding:10px 28px;background:#e8261c;color:#fff;border:4px solid #222;border-radius:14px;cursor:pointer}
+#msg button:focus-visible{outline:4px solid #1b6fd1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="hud"><span>🥚 <b id="n">0</b>/111</span><span id="lives"></span></div>
+<canvas id="c" width="960" height="600"></canvas>
+<div id="msg">
+  <h1 id="t">Trộm trứng gà!</h1>
+  <div id="pic"></div>
+  <p id="d">Bạn là người que đỏ, lẻn vào chuồng gà. Nhặt đủ <b>111 quả trứng</b> trước khi bị gà bắt. Gà chạy rất chậm, nhưng đừng để nó chạm vào!</p>
+  <p>Di chuyển: phím mũi tên / WASD, hoặc chạm và kéo trên màn hình.</p>
+  <button id="go">Chơi</button>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=960,H=600,TOTAL=111;
+let player,hen,eggs,got,lives,inv,state='menu',last=0,t=0,keys={},stick=null,shake=0;
+const livesEl=document.getElementById('lives'),nEl=document.getElementById('n');
+const cols=['#2a9d2a','#e8261c','#f2c800','#1b8fd1'];
+
+function rnd(a,b){return a+Math.random()*(b-a)}
+function start(){
+  player={x:W/2,y:H/2+120,vx:0,vy:0};
+  hen={x:90,y:90,dir:1};
+  eggs=[];
+  while(eggs.length<TOTAL){
+    const e={x:rnd(40,W-40),y:rnd(70,H-40),ph:rnd(0,6)};
+    if(Math.hypot(e.x-player.x,e.y-player.y)<60||Math.hypot(e.x-hen.x,e.y-hen.y)<140)continue;
+    if(eggs.some(o=>Math.hypot(o.x-e.x,o.y-e.y)<32))continue;
+    eggs.push(e);
+  }
+  got=0;lives=4;inv=0;state='play';shake=0;
+  document.getElementById('msg').classList.add('hide');
+  hud();
+}
+function hud(){
+  nEl.textContent=got;
+  livesEl.textContent='♾️ Vô hạn mạng';return;
+  livesEl.innerHTML=cols.map((c,i)=>`<span style="color:${c};opacity:${i<lives?1:.2}">🯅</span>`).join('');
+  livesEl.innerHTML=cols.map((c,i)=>`<svg width="22" height="30" viewBox="0 0 22 30" style="opacity:${i<lives?1:.2}"><g stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"><circle cx="11" cy="6" r="4"/><path d="M11 10V19M3 14L19 14M11 19L5 28M11 19L17 28"/></g></svg>`).join('');
+}
+const CRY=`<svg width="220" height="230" viewBox="0 0 220 230" style="overflow:visible"><style>.tr{animation:fall 1s infinite}.tr2{animation:fall 1s .5s infinite}@keyframes fall{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(40px);opacity:0}}</style><g stroke-linecap="round" stroke-linejoin="round" fill="none"><g stroke="#f2c800" stroke-width="7"><path d="M85 190L78 218M135 190L142 218M60 130L25 90M160 130L195 90"/><path d="M95 40L110 8L125 40"/></g><ellipse cx="110" cy="120" rx="52" ry="72" fill="#fff" stroke="#222" stroke-width="6"/><g stroke="#222" stroke-width="5"><path d="M72 90Q84 78 96 90M124 90Q136 78 148 90"/></g><path d="M86 128H134V150Q110 164 86 150Z" fill="#e8261c" stroke="#222" stroke-width="5"/></g><g class="tr"><path d="M84 96q-7 14 0 20q7-6 0-20z" fill="#1b8fd1"/></g><g class="tr2"><path d="M136 96q-7 14 0 20q7-6 0-20z" fill="#1b8fd1"/></g></svg>`;
+function end(win){
+  state='over';
+  document.getElementById('t').textContent=win?'Bạn thắng! 🎉':'Gà bắt được bạn!';
+  document.getElementById('d').textContent=win?'Bạn đã lấy đủ 111 quả trứng. Con gà khóc luôn rồi!':`Bạn mới lấy được ${got}/111 quả trứng. Thử lại nào!`;
+  document.getElementById('pic').innerHTML=win?CRY:'';
+  document.getElementById('go').textContent='Chơi lại';
+  document.getElementById('msg').classList.remove('hide');
+}
+document.getElementById('go').onclick=start;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+cv.addEventListener('pointerdown',e=>{stick={ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(stick){stick.x=e.clientX;stick.y=e.clientY}});
+['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>stick=null));
+
+function wob(x,y,r,s){return Math.sin(x*.07+s)*r+Math.cos(y*.09+s)*r}
+function marker(w,c){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.lineCap='round';ctx.lineJoin='round'}
+
+function update(dt){
+  t+=dt;
+  let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0);
+  let dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+  if(stick){const sx=stick.x-stick.ox,sy=stick.y-stick.oy,d=Math.hypot(sx,sy);if(d>8){dx=sx/Math.max(d,40);dy=sy/Math.max(d,40)}}
+  const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
+  player.x=Math.min(W-18,Math.max(18,player.x+dx*210*dt));
+  player.y=Math.min(H-18,Math.max(40,player.y+dy*210*dt));
+  player.vx=dx;player.vy=dy;
+  // chậm: gà chỉ chạy 38% đến 50% tốc độ người
+  const hs=35;
+  const hx=player.x-hen.x,hy=player.y-hen.y,hd=Math.hypot(hx,hy)||1;
+  hen.x+=hx/hd*hs*dt;hen.y+=hy/hd*hs*dt;hen.dir=hx>=0?1:-1;
+  for(let i=eggs.length-1;i>=0;i--){
+    if(Math.hypot(eggs[i].x-player.x,eggs[i].y-player.y)<26){eggs.splice(i,1);got++;hud();if(got>=TOTAL){end(true);return}}
+  }
+  if(inv>0)inv-=dt;
+  else if(hd<36){
+    inv=1.8;shake=.3;
+    hen.x=Math.max(40,Math.min(W-40,hen.x-hx/hd*160));hen.y=Math.max(40,Math.min(H-40,hen.y-hy/hd*160));
+    if(false){end(false);return}
+  }
+  if(shake>0)shake-=dt;
+}
+
+function drawEgg(e){
+  ctx.save();ctx.translate(e.x,e.y+Math.sin(t*3+e.ph)*1.5);
+  marker(4,'#222');ctx.beginPath();ctx.ellipse(0,0,9,12,0,0,7);ctx.stroke();
+  ctx.restore();
+}
+function drawPlayer(){
+  if(inv>0&&Math.floor(inv*10)%2)return;
+  const p=player,sw=Math.sin(t*14)*((p.vx||p.vy)?1:0)*7;
+  ctx.save();ctx.translate(p.x,p.y);marker(4,'#e8261c');
+  ctx.beginPath();ctx.arc(0,-16,9,0,7);ctx.moveTo(0,-7);ctx.lineTo(0,10);
+  ctx.moveTo(-12,-2);ctx.lineTo(0,-5);ctx.lineTo(12,-2);
+  ctx.moveTo(0,10);ctx.lineTo(-8+sw,24);ctx.moveTo(0,10);ctx.lineTo(8-sw,24);ctx.stroke();
+  ctx.restore();
+}
+function drawHen(){
+  const h=hen,b=Math.sin(t*6)*2;
+  ctx.save();ctx.translate(h.x,h.y+b);
+  // bàn chân vàng
+  marker(4,'#f2c800');ctx.beginPath();ctx.moveTo(-8,26);ctx.lineTo(-12,34);ctx.moveTo(8,26);ctx.lineTo(12,34);ctx.stroke();
+  // cánh giơ lên
+  ctx.beginPath();ctx.moveTo(-18,0);ctx.lineTo(-34,-14);ctx.moveTo(18,0);ctx.lineTo(34,-14);ctx.stroke();
+  // mào
+  ctx.beginPath();ctx.moveTo(-5,-30);ctx.lineTo(0,-42);ctx.lineTo(6,-30);ctx.stroke();
+  // thân
+  marker(4,'#222');ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,0,21,28,0,0,7);ctx.fill();ctx.stroke();
+  // mắt
+  ctx.fillStyle='#222';ctx.fillRect(-11,-14,8,3);ctx.fillRect(4,-14,8,3);
+  // miệng đỏ
+  ctx.fillStyle='#e8261c';ctx.fillRect(-12,-3,24,12);ctx.strokeRect(-12,-3,24,12);
+  ctx.restore();
+}
+function drawCoop(){
+  // mái nhà vẽ bằng bút nhũ vàng
+  marker(5,'#b8a04a');
+  ctx.beginPath();ctx.moveTo(20,50);ctx.lineTo(W/2,14);ctx.lineTo(W-20,50);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(60,60);ctx.lineTo(W/2,26);ctx.lineTo(W-60,60);ctx.stroke();
+  // tổ rơm góc phải
+  ctx.save();marker(1.5,'#7a3b12');
+  for(let i=0;i<60;i++){const a=i*2.4;ctx.beginPath();ctx.moveTo(W-70+Math.cos(a)*10,H-60+Math.sin(a)*8);ctx.lineTo(W-70+Math.cos(a+1)*40,H-60+Math.sin(a+1)*28);ctx.stroke()}
+  ctx.restore();
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>0)ctx.translate(rnd(-5,5),rnd(-5,5));
+  drawCoop();
+  eggs.forEach(drawEgg);
+  drawPlayer();drawHen();
+  ctx.restore();
+}
+function loop(ts){
+  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+  if(state==='play')update(dt);
+  if(state!=='menu'){draw()}
+  else{t+=dt;ctx.clearRect(0,0,W,H);}
+  requestAnimationFrame(loop);
+}
+hud();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

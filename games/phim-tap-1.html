@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phim Tập 1: Cây bút chì thần</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#1f1a14;color:#fff;font:600 16px/1.4 "Be Vietnam Pro",system-ui,sans-serif;display:flex;flex-direction:column}
+video{flex:1;min-height:0;width:100%;background:#000;display:block}
+nav{display:flex;gap:10px;justify-content:center;padding:8px}
+button{min-height:44px;padding:8px 20px;font:inherit;color:#fff;background:none;border:2px solid #fff;border-radius:99px;cursor:pointer}button[aria-pressed=true]{background:#ffc21f;border-color:#ffc21f;color:#1f1a14}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style></head><body>
+<video id="v" poster="../covers/phim-tap-1.jpg" controls playsinline preload="metadata"></video>
+<p id="loi" hidden style="margin:0;padding:12px;text-align:center">Phim chưa được tải lên trang. Bạn quay lại xem sau nhé!</p><nav><button id="b0" aria-pressed="true">Phần 1</button><button id="b1" aria-pressed="false">Phần 2</button></nav>
+<script>
+{const v=document.getElementById('v'),b=[0,1].map(i=>document.getElementById('b'+i));let cur=0;
+const go=i=>{cur=i;b.forEach((x,j)=>x.setAttribute('aria-pressed',i===j));v.src='../phim/tap-1-phan-'+(i+1)+'.mp4';v.play().catch(()=>{})};
+b.forEach((x,i)=>x.onclick=()=>go(i));v.onerror=()=>{document.getElementById('loi').hidden=false};v.onloadeddata=()=>{document.getElementById('loi').hidden=true};v.onended=()=>{if(!cur)go(1)};go(0);}
+</script></body></html>

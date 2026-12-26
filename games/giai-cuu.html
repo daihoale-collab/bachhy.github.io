@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Khoai Tây Chiên: Giải Cứu Thế Giới</title>
+<style>
+:root{color-scheme:dark;--bg:#140b0b;--fg:#fff3e6;--btn:#3b1c14;--bd:#8a3b1e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:"Trebuchet MS",system-ui,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#wrap{position:relative;width:min(100vw,calc((100vh - 130px)*16/9))}
+canvas{width:100%;display:block;border-radius:8px;background:#000}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(20,5,5,.78);border-radius:8px;padding:12px}
+#ov.win{background:rgba(20,5,5,.25);justify-content:space-between}
+#ov h1{margin:0;font-size:clamp(20px,4.6vw,38px)}
+#ov p{margin:0;max-width:520px;font-size:clamp(12px,2.2vw,16px);line-height:1.5}
+button{font:inherit;color:var(--fg);background:var(--btn);border:2px solid var(--bd);border-radius:10px;padding:8px 12px;cursor:pointer;touch-action:manipulation}
+button:active{background:var(--bd)}
+button:focus-visible{outline:3px solid #ffd24a}
+#go{background:#c8321c;font-size:18px;padding:10px 26px}
+#pause{position:absolute;top:6px;right:6px;padding:4px 10px}#home{position:absolute;bottom:6px;left:6px;padding:4px 10px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:100vw}
+.ctl button{min-width:48px;min-height:46px;font-size:15px}
+</style></head><body>
+<div id="wrap"><canvas id="c" width="800" height="450"></canvas>
+<button id="pause" aria-label="Tạm dừng">⏸ Tạm dừng</button>
+<button id="home" aria-label="Menu chính" onclick="menu()">🏠 Menu chính</button>
+<div id="ov"></div></div>
+<div class="ctl">
+<button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button><button data-k="Space">⤒ Nhảy</button>
+
+
+<button data-k="KeyJ" data-a="1">J ✏️ Vẽ ⚡🦏🐦🦈</button><button data-k="KeyF" data-a="1">🔫 Bắn</button></div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),W=800,H=450,GY=380,ov=document.getElementById('ov');
+const K={},cl=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a);
+let mode='menu',bi=0,sel=0,P,A,D,B,BS=[],shots=[],bl=[],fx=[],gun=null,t=0,bn='',bt=0,fireT=0,trans=0,msg='',mt=0;
+const BOSS=[{n:'Kẻ Hủy Diệt Thế Giới',hp:20,ty:0},{n:'Kẻ Đeo Kính Đen',hp:20,ty:1},{n:'Boss Đỏ',hp:20,ty:2}];
+const CAST=[{cd:.3},{cd:.3},{cd:.3},{cd:.3}];
+/* ---------- nền thế giới bị hủy diệt ---------- */
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;
+(function(){const b=bg.getContext('2d');let gr=b.createLinearGradient(0,0,0,GY);gr.addColorStop(0,'#1a0505');gr.addColorStop(.7,'#6e1d0c');gr.addColorStop(1,'#b8501a');b.fillStyle=gr;b.fillRect(0,0,W,H);
+b.fillStyle='rgba(255,120,40,.35)';b.beginPath();b.arc(560,300,70,0,7);b.fill();
+for(let i=0;i<14;i++){b.fillStyle='rgba(20,10,10,.35)';b.beginPath();b.arc(rnd(0,W),rnd(20,180),rnd(30,70),0,7);b.fill()}
+const bd=[[20,150,90],[130,110,130],[270,170,80],[380,100,110],[510,160,90],[620,120,100],[730,140,80]];
+bd.forEach(([x,h,w],i)=>{b.fillStyle=i%2?'#1c1212':'#241616';b.beginPath();b.moveTo(x,GY);b.lineTo(x,GY-h);for(let k=0;k<=w;k+=14)b.lineTo(x+k,GY-h+(k%28?rnd(0,26):-rnd(0,8)));b.lineTo(x+w,GY);b.fill();
+b.fillStyle='#050202';for(let r=0;r<h-30;r+=30)for(let q=8;q<w-10;q+=24)if(Math.random()<.7)b.fillRect(x+q,GY-h+22+r,10,14)});
+b.fillStyle='#1a100e';b.fillRect(0,GY,W,H-GY);b.strokeStyle='#050202';b.lineWidth=2;
+for(let i=0;i<14;i++){let x=rnd(0,W),y=rnd(GY+4,H);b.beginPath();b.moveTo(x,y);for(let k=0;k<4;k++){x+=rnd(-20,20);y+=rnd(2,14);b.lineTo(x,y)}b.stroke()}
+[[50,0],[190,1],[330,0],[470,1],[600,0],[730,1]].forEach(([x,f],i)=>{const y=GY+22+(i%3)*14;
+b.fillStyle='#6a0d0d';b.beginPath();b.ellipse(x,y+6,34,6,0,0,7);b.fill();
+b.strokeStyle=f?'#8a8a7a':'#a89a88';b.lineWidth=3;b.beginPath();b.arc(x-26,y-4,7,0,7);b.moveTo(x-19,y-4);b.lineTo(x+22,y-4);b.moveTo(x-4,y-4);b.lineTo(x+4,y-16);b.moveTo(x-4,y-4);b.lineTo(x+4,y+8);b.moveTo(x+22,y-4);b.lineTo(x+34,y-10);b.moveTo(x+22,y-4);b.lineTo(x+34,y+4);b.stroke();
+b.beginPath();b.moveTo(x-30,y-8);b.lineTo(x-22,y);b.moveTo(x-22,y-8);b.lineTo(x-30,y);b.stroke()})})();
+const ash=[...Array(40)].map(()=>({x:rnd(0,W),y:rnd(0,H),v:rnd(10,30)}));
+/* ---------- vẽ nhân vật que ---------- */
+function man(x,y,s,col,o={}){g.save();g.strokeStyle=col;g.lineWidth=Math.max(2,3*s);g.lineCap='round';if(o.glow){g.shadowColor=o.glow;g.shadowBlur=8}
+const sw=Math.sin((o.w||0)*9)*8*s,f=o.f||1;g.beginPath();g.arc(x,y-62*s,10*s,0,7);g.moveTo(x,y-52*s);g.lineTo(x,y-26*s);
+g.moveTo(x,y-26*s);g.lineTo(x-8*s+sw,y);g.moveTo(x,y-26*s);g.lineTo(x+8*s-sw,y);
+g.moveTo(x,y-46*s);g.lineTo(x-12*s*f,y-34*s+sw/2);g.moveTo(x,y-46*s);g.lineTo(x+16*s*f,y-42*s);g.stroke();g.restore()}
+function hand(x,y,col){for(let i=0;i<3;i++){g.fillStyle=i?'#ffd24a':col;g.beginPath();g.arc(x+rnd(-4,4),y-i*5-rnd(0,6),7-i*2,0,7);g.fill()}}
+function robot(x,y,fl){g.save();if(fl&&Math.floor(t*14)%2)g.globalAlpha=.4;g.strokeStyle='#ddd';g.lineWidth=3;g.fillStyle='#2a2a2a';
+g.beginPath();g.roundRect(x-16,y-62,32,24,6);g.fill();g.stroke();g.fillStyle='#3cc';g.fillRect(x-9,y-55,6,8);g.fillRect(x+3,y-55,6,8);
+g.beginPath();g.moveTo(x,y-62);g.lineTo(x-3,y-72);g.stroke();g.fillStyle='#2a6bff';g.beginPath();g.arc(x-3,y-73,4,0,7);g.fill();
+g.fillStyle='#e8e8e8';g.beginPath();g.roundRect(x-12,y-36,24,22,8);g.fill();g.fillStyle='#2a6bff';g.fillRect(x-6,y-34,12,7);
+g.beginPath();g.arc(x-17,y-26,5,0,7);g.arc(x+17,y-26,5,0,7);g.arc(x-7,y-6,6,0,7);g.arc(x+7,y-6,6,0,7);g.fill();g.restore()}
+function drawOne(b){const s=1.7,x=b.x,y=b.y,fl=b.hit>0;let col=fl?'#fff':['#9db09d','#e8e8e8','#ff2a2a'][b.ty];
+if(b.st!='fight'){g.save();g.translate(x-50,GY+6);g.rotate(Math.PI/2);man(0,0,s,col,{glow:b.ty==1?'#000':null});g.restore();if(b.st=='faint'){g.fillStyle='#fff';g.font='bold 22px sans-serif';g.fillText('z z z',x-20,GY-70+Math.sin(t*4)*4)}return}
+man(x,y,s,col,{w:b.walk,f:b.f,glow:b.ty==1?'#000':'#000'});
+if(b.ty==0){g.fillStyle='#2a8bff';g.fillRect(x-8*s*.6,y-66*s,10*s*.6,7*s*.6)}
+if(b.ty==1){g.fillStyle='#000';g.fillRect(x-14,y-110,12,8);g.fillRect(x+2,y-110,12,8);g.fillRect(x-3,y-108,6,2)}
+if(b.ty==2){g.strokeStyle='#ff2a2a';g.lineWidth=7;g.beginPath();g.moveTo(x-8,y-70);g.lineTo(x+8,y-50);g.moveTo(x+8,y-70);g.lineTo(x-8,y-50);g.stroke()}}
+/* ---------- điều khiển ---------- */
+function press(k){if(mode!='play')return;if(k=='KeyJ')castAll();if(k=='KeyF'||k=='Enter')bigShot()}
+addEventListener('keydown',e=>{if(e.repeat&&K[e.code])return;K[e.code]=1;if(e.code=='KeyP'||e.code=='Escape')toggle();if(e.code=='Enter'&&mode!='play'&&mode!='pause')document.getElementById('go')?.click();if(/Space|Arrow/.test(e.code))e.preventDefault();press(e.code)});
+addEventListener('keyup',e=>K[e.code]=0);
+document.querySelectorAll('.ctl button').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();K[k]=1;press(k)});['pointerup','pointerleave','pointercancel'].forEach(n=>b.addEventListener(n,()=>K[k]=0))});
+document.getElementById('pause').onclick=toggle;
+function toggle(){if(mode=='play'){mode='pause';show('Tạm dừng','Nghỉ chút nhé! Bấm P hoặc nút bên dưới để chơi tiếp.','Tiếp tục',()=>{mode='play';hide()})}else if(mode=='pause'){mode='play';hide()}}
+function show(h,p,b,fn,cls=''){ov.className=cls;ov.style.display='flex';ov.innerHTML=(cls=='win'?'<div><h1>'+h+'</h1><p>'+p+'</p></div><div></div><div><button id="go">'+b+'</button></div>':'<h1>'+h+'</h1><p>'+p+'</p><button id="go">'+b+'</button>');document.getElementById('go').onclick=fn;if(mode!='menu'){const m=document.createElement('button');m.textContent='🏠 Menu chính';m.onclick=menu;ov.appendChild(m)}}
+function hide(){ov.style.display='none'}
+/* ---------- game ---------- */
+function start(){P={x:150,y:GY,vx:0,vy:0,hp:5,inv:0,f:1,cast:0,gun:0,cd:[0,0,0,0],w:0};A={x:90,cd:1,fl:0};D={x:200,y:140,cd:1.5};bi=0;newBoss();mode='play';hide()}
+function newBoss(){const d=BOSS[bi];B={...d,max:d.hp,x:650,y:d.ty==0?170:GY,vy:0,st:'fight',cd:2,hit:0,walk:0,f:-1,jt:1};shots=[];bl=[];gun=null;P.gun=0;bn=d.n;bt=2.8}
+function note(s){msg=s;mt=3}
+function castAll(){if(P.cd[0]>0)return;[0,1,2,3].forEach(i=>cast(i))}
+function cast(i){if(P.cd[i]>0||B.st!='fight')return;P.cd[i]=CAST[i].cd;P.cast=.35;const f=P.f,x=P.x+f*20,y=P.y-45;
+if(i==0)shots.push({k:'eel',x,y,vx:f*540,vy:0,d:1,p:1,l:1.6,h:[]});
+if(i==1)shots.push({k:'rhino',x,y:GY-20,vx:f*260,vy:0,d:2,p:1,l:3,h:[]});
+if(i==2)shots.push({k:'bird',x,y:y-20,vx:f*200,vy:-80,d:1,l:4,h:[]});
+if(i==3)shots.push({k:'shark',x,y,vx:f*330,vy:-600,d:2,l:4,h:[],g:900})}
+function bigShot(){if(!P.gun||P.gun>1||B.st!='faint')return;P.gun=2;fireT=.8}
+function hurt(){if(P.inv>0)return;P.hp--;P.inv=1.6;P.vy=-300;for(let i=0;i<10;i++)fx.push({x:P.x,y:P.y-40,vx:rnd(-150,150),vy:rnd(-200,0),l:.6,c:'#f33'});if(P.hp<=0){mode='over';show('Thế giới chưa được cứu…','Khoai Tây Chiên đã ngã xuống. Thử lại nào!','Chơi lại',start)}}
+function hitBoss(s){if(s.h.includes(1)&&s.p)return;if(s.p)s.h.push(1);B.hp-=s.d;B.hit=.15;for(let i=0;i<6;i++)fx.push({x:s.x,y:s.y,vx:rnd(-120,120),vy:rnd(-120,120),l:.4,c:'#ffd24a'});if(!s.p)s.l=0;
+if(B.hp<=0){B.hp=0;B.st='faint';bl=[];gun={x:360};note('Boss xỉu rồi! Chạy tới nhặt khẩu súng khổng lồ 🔫')}}
+function aim(x,y,sp,ox=0){const dx=P.x-x,dy=P.y-45-y,d=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx)+ox;return{x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:8}}
+function upd(dt){t+=dt;
+const L=K.ArrowLeft||K.KeyA,R=K.ArrowRight||K.KeyD;P.vx=(R?1:0)-(L?1:0);if(P.vx)P.f=P.vx;P.x=cl(P.x+P.vx*230*dt,20,780);P.w+=P.vx?dt:0;
+if((K.ArrowUp||K.KeyW||K.Space)&&P.y>=GY)P.vy=-560;P.vy+=1500*dt;P.y+=P.vy*dt;if(P.y>GY){P.y=GY;P.vy=0}
+P.inv-=dt;P.cast-=dt;P.cd=P.cd.map(v=>v-dt);if(bt>0)bt-=dt;if(mt>0)mt-=dt;
+A.x+=(cl(P.x-60,20,780)-A.x)*Math.min(1,dt*3);A.fl-=dt;D.x+=(cl(P.x-90,20,780)-D.x)*Math.min(1,dt*2);D.y=130+Math.sin(t*2)*18;
+const alive=B.st=='fight',bx=B.x,by=B.y-80;
+if(alive){A.cd-=dt;D.cd-=dt;
+if(A.cd<=0){A.cd=1;const d=Math.hypot(bx-A.x,by-(GY-30))||1;shots.push({k:'bolt',x:A.x+14,y:GY-30,vx:(bx-A.x)/d*420,vy:(by-GY+30)/d*420,d:.5,l:2,h:[]})}
+if(D.cd<=0){D.cd=1.3;const d=Math.hypot(bx-D.x,by-D.y)||1;shots.push({k:'fire',x:D.x,y:D.y,vx:(bx-D.x)/d*360,vy:(by-D.y)/d*360,d:.5,l:2,h:[]})}
+B.cd-=dt;B.f=P.x<B.x?-1:1;const lo=B.hp<=B.max/2;
+if(B.ty==0){B.x=600+Math.sin(t*.9)*130;B.y=170+Math.sin(t*1.7)*45;if(B.cd<=0){B.cd=lo?.9:1.4;bl.push(aim(B.x,B.y-70,230));if(lo)bl.push(aim(B.x,B.y-70,230,.4))}}
+if(B.ty==1){B.x+=Math.sign(P.x-B.x)*(lo?95:65)*dt;B.walk+=dt;if(B.cd<=0){B.cd=1.5;bl.push({x:B.x-30,y:GY-22,vx:-280*(B.f<0?1:-1)*-1,vy:0,r:9});bl.push({x:B.x-30,y:GY-75,vx:B.f*280,vy:0,r:9});bl[bl.length-2].vx=B.f*280}}
+if(B.ty==2){B.jt-=dt;B.vy+=1500*dt;B.y+=B.vy*dt;if(B.y>=GY){B.y=GY;B.vy=0;if(B.jt<=0){B.jt=lo?.9:1.3;B.vy=-640;B.x=cl(B.x+Math.sign(P.x-B.x)*140,60,760)}}if(B.cd<=0){B.cd=lo?1.4:2;for(let o=-.35;o<=.36;o+=.35)bl.push(aim(B.x,B.y-80,250,o))}}
+if(Math.abs(P.x-B.x)<26&&P.y>B.y-100&&P.y-60<B.y)hurt()}
+else if(B.st=='faint'){B.y+=(GY-B.y)*Math.min(1,dt*5);
+if(gun&&Math.abs(P.x-gun.x)<34){gun=null;P.gun=1;note('Đã nhặt súng! Bấm F hoặc nút 🔫 để bắn một cú hết sức')}}
+else if(B.st=='dead'){trans-=dt;if(trans<=0){if(bi>=2)win();else{bi++;P.hp=Math.min(5,P.hp+1);newBoss()}}}
+if(fireT>0){fireT-=dt;if(fireT<=0){B.st='dead';trans=1.8;P.gun=0;note(bi>=2?'Thế giới được cứu rồi!':'Hạ gục rồi! Boss tiếp theo đang tới…');for(let i=0;i<70;i++)fx.push({x:B.x,y:B.y-60,vx:rnd(-380,380),vy:rnd(-380,200),l:rnd(.5,1.4),c:['#ff5a1a','#ffd24a','#fff'][i%3]})}}
+for(const s of shots){s.l-=dt;if(s.k=='bird'&&alive){const d=Math.hypot(bx-s.x,by-s.y)||1;s.vx+=(bx-s.x)/d*900*dt;s.vy+=(by-s.y)/d*900*dt;const v=Math.hypot(s.vx,s.vy);if(v>320){s.vx*=320/v;s.vy*=320/v}}
+if(s.g)s.vy+=s.g*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;if(s.g&&s.y>GY-10)s.l=0;if(s.x<-40||s.x>W+40)s.l=0;
+if(alive&&s.l>0&&Math.abs(s.x-B.x)<34&&s.y>B.y-100&&s.y<B.y+8)hitBoss(s)}
+shots=shots.filter(s=>s.l>0);
+for(const b of bl){b.x+=b.vx*dt;b.y+=b.vy*dt;if(Math.hypot(b.x-P.x,b.y-(P.y-35))<b.r+16){b.dead=1;hurt()}
+else if(Math.hypot(b.x-A.x,b.y-(GY-35))<b.r+16){b.dead=1;A.fl=.5}}
+bl=bl.filter(b=>!b.dead&&b.x>-30&&b.x<W+30&&b.y>-30&&b.y<H+30);
+fx.forEach(f=>{f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=300*dt;f.l-=dt});fx=fx.filter(f=>f.l>0);B.hit-=dt;
+if(B.st=='fight'&&B.hp<0)B.hp=0}
+function win(){mode='win';for(let i=0;i<120;i++)fx.push({x:rnd(0,W),y:rnd(-300,0),vx:rnd(-30,30),vy:rnd(40,160),l:rnd(4,9),c:['#4aa8ff','#c9d3da','#fff','#ffd24a'][i%4]});
+show('Bạn đã chiến thắng!','Danh hiệu: Người Giải Cứu Thế Giới — cùng Cúp Bạch Kim xanh và xám.','Chơi lại',start,'win')}
+/* ---------- vẽ ---------- */
+function trophy(){const x=400,y=210;g.save();g.translate(x,y);g.shadowColor='#bfe3ff';g.shadowBlur=30;
+const cup=()=>{g.beginPath();g.moveTo(-60,-70);g.lineTo(60,-70);g.quadraticCurveTo(60,20,0,35);g.quadraticCurveTo(-60,20,-60,-70);g.closePath()};
+g.fillStyle='#b9c3ca';cup();g.fill();g.save();cup();g.clip();g.fillStyle='#2f8fe8';g.fillRect(-70,-80,70,130);g.restore();
+g.strokeStyle='#eef6fb';g.lineWidth=5;cup();g.stroke();g.beginPath();g.arc(-62,-40,22,Math.PI*.5,Math.PI*1.5);g.stroke();g.beginPath();g.arc(62,-40,22,-Math.PI*.5,Math.PI*.5);g.stroke();
+g.fillStyle='#8f9aa2';g.fillRect(-8,35,16,30);g.fillStyle='#2f8fe8';g.fillRect(-40,65,40,16);g.fillStyle='#b9c3ca';g.fillRect(0,65,40,16);
+g.fillStyle='#fff';g.globalAlpha=.5;g.fillRect(-42,-60,8,60);g.restore()}
+function hearts(x,y,n,max,col){g.font='20px sans-serif';for(let i=0;i<max;i++){g.fillStyle=i<n?col:'rgba(255,255,255,.2)';g.fillText('♥',x+i*20,y)}}
+function draw(){g.drawImage(bg,0,0);
+ash.forEach(a=>{a.y+=a.v/60;a.x+=.2;if(a.y>H){a.y=0;a.x=rnd(0,W)}g.fillStyle='rgba(200,180,170,.45)';g.fillRect(a.x,a.y,2,2)});
+[[60,GY-120],[300,GY-150],[540,GY-100],[690,GY-130]].forEach(([x,y],i)=>{for(let k=0;k<3;k++){g.fillStyle=['#ff4a14','#ff9a1e','#ffe066'][k];const h=(34-k*9)+Math.sin(t*9+i+k)*8;g.beginPath();g.moveTo(x-14+k*4,y);g.quadraticCurveTo(x,y-h*1.4,x+14-k*4,y);g.fill()}});
+if(gun){g.save();g.translate(gun.x,GY-18+Math.sin(t*4)*3);g.fillStyle='#555';g.fillRect(-40,-12,80,24);g.fillStyle='#333';g.fillRect(40,-8,22,16);g.fillStyle='#d33';g.fillRect(-40,12,22,20);g.fillStyle='#ffd24a';g.fillRect(-10,-12,14,6);g.restore()}
+if(B.st!='dead'||trans>1.2)drawBoss(B);
+robot(A.x,GY,A.fl>0);if(A.fl>0){g.fillStyle='#7df';g.font='bold 22px sans-serif';g.fillText('∞',A.x-8,GY-82)}
+man(D.x,D.y+30,1,'#1a1a1a',{glow:'#fff',w:t*.4,f:1});hand(D.x-14,D.y+26,'#ff7a1a');hand(D.x+16,D.y+16,'#ff7a1a');hand(D.x-6,D.y+44,'#ff7a1a');hand(D.x+6,D.y+44,'#ff7a1a');
+if(!(P.inv>0&&Math.floor(t*14)%2)){man(P.x,P.y,1.05,'#ff7a1a',{w:P.vx?P.w:0,f:P.f});if(P.cast>0){g.font='22px sans-serif';g.fillText('✏️',P.x+P.f*18-10,P.y-64)}
+if(P.gun==1){g.save();g.translate(P.x+P.f*16,P.y-40);g.fillStyle='#555';g.fillRect(P.f>0?0:-34,-6,34,12);g.restore()}}
+g.font='bold 14px sans-serif';g.fillStyle='#ffd24a';g.textAlign='center';g.fillText('Khoai Tây Chiên',P.x,P.y-82);g.textAlign='left';
+for(const s of shots){g.save();g.translate(s.x,s.y);if(s.vx<0)g.scale(-1,1);
+if(s.k=='eel'){g.strokeStyle='#4af';g.lineWidth=5;g.shadowColor='#4af';g.shadowBlur=12;g.beginPath();g.moveTo(-26,0);for(let i=-2;i<=3;i++)g.lineTo(i*9,(i%2?-9:9));g.stroke();g.strokeStyle='#ffe066';g.lineWidth=2;g.stroke()}
+else if(s.k=='bolt'){g.fillStyle='#7df';g.beginPath();g.arc(0,0,5,0,7);g.fill()}else if(s.k=='fire'){hand(0,0,'#ff5a1a')}
+else{g.font='38px sans-serif';g.textAlign='center';g.fillText({rhino:'🦏',bird:'🐦',shark:'🦈'}[s.k],0,12)}g.restore()}
+for(const b of bl){g.fillStyle='#ff3030';g.shadowColor='#f00';g.shadowBlur=10;g.beginPath();g.arc(b.x,b.y,b.r,0,7);g.fill();g.shadowBlur=0;g.fillStyle='#fff';g.beginPath();g.arc(b.x,b.y,b.r/2.5,0,7);g.fill()}
+if(fireT>0){const a=fireT/.8;g.strokeStyle='rgba(255,230,120,'+(1-a*.3)+')';g.lineWidth=40*(1-a)+8;g.shadowColor='#ffb020';g.shadowBlur=30;g.beginPath();g.moveTo(P.x,P.y-40);g.lineTo(B.x,B.y-60);g.stroke();g.shadowBlur=0}
+fx.forEach(f=>{g.globalAlpha=Math.min(1,f.l*2);g.fillStyle=f.c;g.fillRect(f.x,f.y,5,5)});g.globalAlpha=1;
+if(mode=='win')trophy();
+/* HUD */
+g.font='bold 13px sans-serif';g.fillStyle='#fff';g.fillText('Khoai Tây Chiên',10,18);hearts(10,40,P.hp,10,'#ff3a3a');g.fillStyle='#7df';g.font='bold 13px sans-serif';g.fillText('Astro Bot ♥ ∞',10,60);g.fillStyle='#ddd';g.fillText('Đen (bay, tay lửa)',10,78);g.fillStyle='#ffd24a';g.fillText('Bấm J để vẽ ⚡🦏🐦🦈',10,96);
+bossHud();
+if(bt>0){g.textAlign='center';g.font='bold 30px sans-serif';g.fillStyle='rgba(255,230,200,'+Math.min(1,bt)+')';g.fillText('Boss: '+bn,400,210);g.textAlign='left'}
+if(mt>0){g.textAlign='center';g.font='bold 18px sans-serif';g.fillStyle='#ffd24a';g.fillText(msg,400,H-14);g.textAlign='left'}}
+const LV=[{n:'Dễ',hp:40,r:1.6,s:.8},{n:'Bình thường',hp:40,r:1,s:1},{n:'Khó',hp:40,r:.75,s:1.15},{n:'Siêu khó',hp:40,r:.55,s:1.3}];let lv=1;
+function menu(){mode='menu';ov.className='';ov.style.display='flex';ov.innerHTML='<h1>Khoai Tây Chiên: Giải Cứu Thế Giới</h1><p>Thế giới đã bị hủy diệt. Dùng bút chì thần kỳ vẽ Cá chình điện, Tê giác, Chim, Cá mập để hạ 3 boss cùng lúc! Đen và Astro Bot sẽ giúp bạn. Boss xỉu thì nhặt súng khổng lồ và bắn một cú hết sức.<br><br>A/D hoặc ◀▶ đi, Space nhảy, Giữ J để vẽ liên tục 4 con vật, F bắn súng, P tạm dừng.</p><p><b>Chọn độ khó để bắt đầu:</b></p><div class="ctl">'+LV.map((l,i)=>'<button data-l="'+i+'">'+l.n+'</button>').join('')+'</div>';ov.querySelectorAll('button').forEach(b=>b.onclick=()=>start(+b.dataset.l))}
+/* ===== 3 boss cùng lúc ===== */
+function near(x,y){let m=null,d=1e9;for(const b of BS)if(b.st=='fight'){const e=Math.hypot(b.x-x,b.y-80-y);if(e<d){d=e;m=b}}return m}
+function dummyB(){return{st:'fight',hit:0,hp:1,max:1,n:'',x:0,y:0,ty:0}}
+function start(l){if(typeof l=='number')lv=l;P={x:150,y:GY,vx:0,vy:0,hp:10,inv:0,f:1,cast:0,gun:0,cd:[0,0,0,0],w:0,tg:null};A={x:90,cd:1,fl:0};D={x:200,y:140,cd:1.5};bi=0;newBoss();mode='play';hide()}
+function newBoss(){BS=BOSS.map((d,i)=>({...d,max:LV[lv].hp,hp:LV[lv].hp,x:[640,500,730][i],y:d.ty==0?170:GY,vy:0,st:'fight',cd:2+i*.8,hit:0,walk:0,f:-1,jt:1+i*.6,gx:null}));B=dummyB();shots=[];bl=[];gun=null;if(P){P.gun=0;P.tg=null}bn='3 con cùng lúc!';bt=2.8;fireT=0}
+function bigShot(){if(P.gun!=1||!P.tg||P.tg.st!='faint'||fireT>0)return;P.gun=2;fireT=.8;B=P.tg}
+function hitB(b,s){if(s.p){if(s.h.includes(b))return;s.h.push(b)}b.hp-=s.d;b.hit=.15;for(let i=0;i<6;i++)fx.push({x:s.x,y:s.y,vx:rnd(-120,120),vy:rnd(-120,120),l:.4,c:'#ffd24a'});if(!s.p)s.l=0;if(b.hp<=0){b.hp=0;b.st='faint';b.gx=cl(b.x,40,760);note('Boss xỉu rồi! Nhặt súng khổng lồ 🔫 rồi bấm F để bắn')}}
+function drawBoss(){BS.forEach(b=>{if(b.gx!=null){g.save();g.translate(b.gx,GY-18+Math.sin(t*4)*3);g.fillStyle='#555';g.fillRect(-40,-12,80,24);g.fillStyle='#333';g.fillRect(40,-8,22,16);g.fillStyle='#d33';g.fillRect(-40,12,22,20);g.fillStyle='#ffd24a';g.fillRect(-10,-12,14,6);g.restore()}if(b.st!='dead')drawOne(b)})}
+function bossHud(){g.textAlign='left';BS.forEach((b,i)=>{const x=225+i*150;g.font='bold 11px sans-serif';g.fillStyle='#fff';g.fillText(b.n,x,16);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(x,22,136,10);g.fillStyle=b.st=='dead'?'#555':'#e01818';g.fillRect(x,22,136*b.hp/b.max,10);g.fillStyle='#ffd0d0';g.fillText('♥ '+Math.ceil(b.hp)+'/'+b.max,x,46)})}
+function upd(dt){t+=dt;
+const L=K.ArrowLeft||K.KeyA,R=K.ArrowRight||K.KeyD;P.vx=(R?1:0)-(L?1:0);if(P.vx)P.f=P.vx;P.x=cl(P.x+P.vx*230*dt,20,780);P.w+=P.vx?dt:0;
+if((K.ArrowUp||K.KeyW||K.Space)&&P.y>=GY)P.vy=-560;P.vy+=1500*dt;P.y+=P.vy*dt;if(P.y>GY){P.y=GY;P.vy=0}
+P.inv-=dt;P.cast-=dt;P.cd=P.cd.map(v=>v-dt);if(bt>0)bt-=dt;if(mt>0)mt-=dt;
+A.x+=(cl(P.x-60,20,780)-A.x)*Math.min(1,dt*3);A.fl-=dt;D.x+=(cl(P.x-90,20,780)-D.x)*Math.min(1,dt*2);D.y=130+Math.sin(t*2)*18;A.cd-=dt;D.cd-=dt;if(K.KeyJ)castAll();
+const ta=near(A.x,GY-30),td=near(D.x,D.y);
+if(A.cd<=0&&ta){A.cd=1;const ty=ta.y-80,d=Math.hypot(ta.x-A.x,ty-(GY-30))||1;shots.push({k:'bolt',x:A.x+14,y:GY-30,vx:(ta.x-A.x)/d*420,vy:(ty-GY+30)/d*420,d:.5,l:2,h:[]})}
+if(D.cd<=0&&td){D.cd=1.3;const ty=td.y-80,d=Math.hypot(td.x-D.x,ty-D.y)||1;shots.push({k:'fire',x:D.x,y:D.y,vx:(td.x-D.x)/d*360,vy:(ty-D.y)/d*360,d:.5,l:2,h:[]})}
+for(const b of BS){b.hit-=dt;
+if(b.st=='fight'){b.cd-=dt;b.f=P.x<b.x?-1:1;const lo=b.hp<=b.max/2,R2=LV[lv].r,S2=LV[lv].s;
+if(b.ty==0){b.x=560+Math.sin(t*.9)*170;b.y=170+Math.sin(t*1.7)*45;if(b.cd<=0){b.cd=(lo?1.6:2.3)*R2;bl.push(aim(b.x,b.y-70,220*S2))}}
+if(b.ty==1){b.x+=Math.sign(P.x-b.x)*(lo?85:60)*dt;b.walk+=dt;if(b.cd<=0){b.cd=2.2*R2;bl.push({x:b.x,y:GY-22,vx:b.f*270*S2,vy:0,r:9});bl.push({x:b.x,y:GY-75,vx:b.f*270*S2,vy:0,r:9})}}
+if(b.ty==2){b.jt-=dt;b.vy+=1500*dt;b.y+=b.vy*dt;if(b.y>=GY){b.y=GY;b.vy=0;if(b.jt<=0){b.jt=lo?1:1.5;b.vy=-640;b.x=cl(b.x+Math.sign(P.x-b.x)*140,60,760)}}if(b.cd<=0){b.cd=(lo?2:2.8)*R2;for(let o=-.35;o<=.36;o+=.35)bl.push(aim(b.x,b.y-80,240*S2,o))}}
+if(Math.abs(P.x-b.x)<26&&P.y>b.y-100&&P.y-60<b.y)hurt()}
+else if(b.st=='faint'){b.y+=(GY-b.y)*Math.min(1,dt*5);if(b.gx!=null&&P.gun==0&&Math.abs(P.x-b.gx)<34){b.gx=null;P.gun=1;P.tg=b;note('Đã nhặt súng! Bấm F để bắn một cú hết sức')}}}
+if(fireT>0){fireT-=dt;if(fireT<=0){const b=P.tg;b.st='dead';P.gun=0;P.tg=null;B=dummyB();P.hp=Math.min(10,P.hp+1);for(let i=0;i<70;i++)fx.push({x:b.x,y:b.y-60,vx:rnd(-380,380),vy:rnd(-380,200),l:rnd(.5,1.4),c:['#ff5a1a','#ffd24a','#fff'][i%3]});const left=BS.filter(x=>x.st!='dead').length;if(!left)win();else note('Hạ gục 1 boss! Còn '+left+' con nữa')}}
+for(const s of shots){s.l-=dt;if(s.k=='bird'){const tb=near(s.x,s.y);if(tb){const bx=tb.x,by=tb.y-80,d=Math.hypot(bx-s.x,by-s.y)||1;s.vx+=(bx-s.x)/d*900*dt;s.vy+=(by-s.y)/d*900*dt;const v=Math.hypot(s.vx,s.vy);if(v>320){s.vx*=320/v;s.vy*=320/v}}}
+if(s.g)s.vy+=s.g*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;if(s.g&&s.y>GY-10)s.l=0;if(s.x<-40||s.x>W+40)s.l=0;
+for(const b of BS)if(s.l>0&&b.st=='fight'&&Math.abs(s.x-b.x)<34&&s.y>b.y-100&&s.y<b.y+8)hitB(b,s)}
+shots=shots.filter(s=>s.l>0);
+for(const b of bl){b.x+=b.vx*dt;b.y+=b.vy*dt;if(Math.hypot(b.x-P.x,b.y-(P.y-35))<b.r+16){b.dead=1;hurt()}else if(Math.hypot(b.x-A.x,b.y-(GY-35))<b.r+16){b.dead=1;A.fl=.5}}
+bl=bl.filter(b=>!b.dead&&b.x>-30&&b.x<W+30&&b.y>-30&&b.y<H+30);
+fx.forEach(f=>{f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=300*dt;f.l-=dt});fx=fx.filter(f=>f.l>0)}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;if(mode=='play')upd(dt);else if(mode=='win'){t+=dt;fx.forEach(f=>{f.x+=f.vx*dt;f.y+=f.vy*dt;f.l-=dt;if(f.y>H){f.y=-10;f.l=5}});fx=fx.filter(f=>f.l>0)}else t+=dt*.3;draw();requestAnimationFrame(loop)}
+P={x:150,y:GY,vx:0,vy:0,hp:10,inv:0,f:1,cast:0,gun:0,cd:[0,0,0,0],w:0};A={x:90,fl:0,cd:1};D={x:200,y:140,cd:1};newBoss();
+show('Khoai Tây Chiên: Giải Cứu Thế Giới','Thế giới đã bị hủy diệt. Dùng bút chì thần kỳ vẽ Cá chình điện ⚡, Tê giác 🦏, Chim 🐦, Cá mập 🦈 để hạ 3 boss! Đen (bay, tay lửa) và Astro Bot (vô hạn mạng) sẽ giúp bạn. Khi boss xỉu, nhặt súng khổng lồ và bắn một cú hết sức.<br><br>Phím: A/D hoặc ◀▶ di chuyển, Space nhảy, J vẽ cả 4 con vật, F bắn súng, P tạm dừng.','Bắt đầu',start);
+menu();
+requestAnimationFrame(loop);
+</script></body></html>
